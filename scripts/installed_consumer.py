@@ -24,6 +24,7 @@ def main() -> None:
     _check_wheels(manifest, manifest_path.parent)
     _check_meta()
     _check_public_api()
+    _check_field_audience()
     print(
         json.dumps(
             {
@@ -128,6 +129,52 @@ def _check_public_api() -> None:
             await client.aclose()
 
     asyncio.run(behavior())
+
+
+def _check_field_audience() -> None:
+    from godoo.introspection.audience import AudienceManifest
+    from pydantic import ValidationError
+
+    view = "project.portal_my_task"
+    data = {
+        "schemaVersion": 1,
+        "target": {"url": "https://odoo.example", "database": "fixture", "uuid": "fixture", "version": "18.0"},
+        "generatedAt": "2026-01-01T00:00:00.000Z",
+        "fingerprint": "a" * 64,
+        "models": {
+            "project.task": {
+                "coverage": {"surface": "task-token-page", "views": [view]},
+                "fields": {
+                    "description": [
+                        {
+                            "audience": "token-link",
+                            "kind": "rendered",
+                            "via": view,
+                            "templateGroups": False,
+                            "fieldGroups": False,
+                        }
+                    ]
+                },
+            }
+        },
+    }
+    path = Path("audience.json")
+    path.write_text(json.dumps(data))
+    manifest = AudienceManifest.from_file(path)
+    description = manifest.get_field_audience("project.task", "description")
+    assert description.status == "potential-exposure"
+    assert description.evidence[0].audience == "token-link" and description.evidence[0].via == view
+    control = manifest.get_field_audience("project.task", "sequence")
+    assert control.status == "no-known-exposure" and control.coverage == description.coverage
+    assert manifest.get_field_audience("res.partner", "name").status == "not-covered"
+    assert manifest.is_stale(manifest.model_copy(update={"fingerprint": "b" * 64}))
+    data["schemaVersion"] = 2
+    try:
+        AudienceManifest.model_validate_json(json.dumps(data))
+    except ValidationError:
+        pass
+    else:
+        raise AssertionError("Unsupported version accepted")
 
 
 class Transport:
