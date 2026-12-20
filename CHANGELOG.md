@@ -2,6 +2,62 @@
 
 <!-- version list -->
 
+## v0.5.0 (2026-12-20)
+
+### Bug Fixes
+
+- **client**: Decode unset properties when Odoo omits the value
+  ([`53205b3`](https://github.com/godoo-dev/godoo-py/commit/53205b31fd70524c5085cb116f37821bb1767a3d))
+
+- **client**: Redact server paths in RPC display messages
+  ([`b429cc1`](https://github.com/godoo-dev/godoo-py/commit/b429cc1aa7ae768d3d01e6c6d93947df4b88f83e))
+
+- **client**: Reject explicit x2many updates on model copies
+  ([`53205b3`](https://github.com/godoo-dev/godoo-py/commit/53205b31fd70524c5085cb116f37821bb1767a3d))
+
+- **client**: Reject malformed CRUD and Ref calls before RPC
+  ([`b429cc1`](https://github.com/godoo-dev/godoo-py/commit/b429cc1aa7ae768d3d01e6c6d93947df4b88f83e))
+
+- **introspection**: Include cached schemas in partial batch results
+  ([`5d922c0`](https://github.com/godoo-dev/godoo-py/commit/5d922c08d76bfec8b5ea8f8f51def51b679eefc3))
+
+### Build System
+
+- Pin uv 0.13.9 and Python 3.14.10 from single sources
+  ([`ebeea31`](https://github.com/godoo-dev/godoo-py/commit/ebeea31913d812858f93e6069a5b866a432d3908))
+
+### Chores
+
+- Drop repository Dependabot config
+  ([`2689e8e`](https://github.com/godoo-dev/godoo-py/commit/2689e8e70902cde572ee89e6a67659acf9d5283f))
+
+- Regenerate project skills and adopt current mafe-si setup
+  ([`02b347a`](https://github.com/godoo-dev/godoo-py/commit/02b347a37e2231cb8ece8147900ea8be6b048df9))
+
+### Continuous Integration
+
+- Upload only the Python release check results
+  ([`53205b3`](https://github.com/godoo-dev/godoo-py/commit/53205b31fd70524c5085cb116f37821bb1767a3d))
+
+### Documentation
+
+- Remove invented ban on delivery subagents
+  ([`7a42bfa`](https://github.com/godoo-dev/godoo-py/commit/7a42bfa0dff20e47125a735fe5a247cc2493a7d7))
+
+- Tighten verification skill claims and Dependabot scope
+  ([`8206474`](https://github.com/godoo-dev/godoo-py/commit/82064745c66db038daa719440687ba37e9d6cbb3))
+
+### Features
+
+- **client**: Read and save Odoo documents with nested relations
+  ([`77b4820`](https://github.com/godoo-dev/godoo-py/commit/77b48202e314372d3130b4a00e6c6446c6d30c0e))
+
+### Refactoring
+
+- Enforce Ruff C901 at complexity 10
+  ([`119836b`](https://github.com/godoo-dev/godoo-py/commit/119836b97e371f6dd693baf3d00b9dc3fa591c2c))
+
+
 ## v0.4.0 (2026-10-30)
 
 ### Bug Fixes
