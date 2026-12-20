@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import contextlib
-import json
 import os
 import sys
 from pathlib import Path
@@ -24,12 +23,7 @@ import docker
 EVIDENCE = Path(os.environ["GODOO_PROOF_EVIDENCE"])
 MAJOR = int(os.environ["GODOO_PROOF_MAJOR"])
 RESOURCES = {"containers": [], "networks": []}
-OBSERVATIONS = []
-
-
-def save():
-    (EVIDENCE / "resources.json").write_text(json.dumps(RESOURCES, indent=2))
-    (EVIDENCE / "observed-odoo.json").write_text(json.dumps(OBSERVATIONS, indent=2))
+VALIDATED_START = False
 
 
 def pytest_configure(config):
@@ -48,7 +42,6 @@ def pytest_configure(config):
             with contextlib.suppress(Exception):
                 wrapped = self.get_wrapped_container()
                 RESOURCES["containers"].append(wrapped.id)
-                save()
 
     def network_create(self):
         try:
@@ -56,9 +49,10 @@ def pytest_configure(config):
         finally:
             with contextlib.suppress(Exception):
                 RESOURCES["networks"].append(self.id)
-                save()
 
     async def observed_start(self):
+        global VALIDATED_START
+
         started = await original_start(self)
         try:
             async with httpx.AsyncClient() as http:
@@ -73,29 +67,10 @@ def pytest_configure(config):
                 )
                 response.raise_for_status()
                 version = response.json()["result"]
-            containers = []
-            for owned in (started.odoo_container, started.postgres_container):
-                wrapped = owned.get_wrapped_container()
-                containers.append(
-                    {
-                        "id": wrapped.id,
-                        "image_id": wrapped.image.id,
-                        "digests": wrapped.image.attrs.get("RepoDigests", []),
-                    }
-                )
-            modules = sorted(m["name"] for m in await started.module_manager.list_modules(state="installed"))
-            OBSERVATIONS.append(
-                {
-                    "requested_major": MAJOR,
-                    "observed": version,
-                    "containers": containers,
-                    "modules": modules,
-                    "url": started.url,
-                }
-            )
-            save()
             assert version["server_version_info"][0] == MAJOR, version
-            assert "base" in modules
+            modules = await started.module_manager.list_modules(state="installed")
+            assert any(module["name"] == "base" for module in modules)
+            VALIDATED_START = True
         except BaseException:
             await started.cleanup()
             raise
@@ -104,7 +79,6 @@ def pytest_configure(config):
     DockerContainer.start = container_start
     Network.create = network_create
     OdooTestContainer.start = observed_start
-    save()
 
 
 def pytest_sessionfinish(session, exitstatus):
@@ -118,7 +92,9 @@ def pytest_sessionfinish(session, exitstatus):
                 resource = getattr(client, kind).get(resource_id)
                 leaked.append(resource_id)
                 if kind == "containers":
-                    (EVIDENCE / f"container-{resource_id[:12]}.log").write_bytes(resource.logs())
+                    logs = resource.logs()
+                    (EVIDENCE / f"container-{resource_id[:12]}.log").write_bytes(logs)
+                    print(f"Leaked container {resource_id}: {logs[-2000:].decode(errors='replace')}", file=sys.stderr)
                     resource.remove(force=True, v=True)
                 else:
                     resource.remove()
@@ -135,20 +111,6 @@ def pytest_sessionfinish(session, exitstatus):
             except NotFound:
                 pass
     client.close()
-    (EVIDENCE / "cleanup.json").write_text(
-        json.dumps({"rescued": leaked, "errors": errors, "remaining": remaining}, indent=2)
-    )
-    if errors or remaining or not OBSERVATIONS or leaked:
+    if errors or remaining or not VALIDATED_START or leaked:
+        print(f"Odoo verification failed: {VALIDATED_START=}, {leaked=}, {errors=}, {remaining=}", file=sys.stderr)
         session.exitstatus = 1
-
-
-def pytest_collection_finish(session):
-    (EVIDENCE / "collection.json").write_text(
-        json.dumps(
-            {
-                "selected": [item.nodeid for item in session.items],
-                "selected_count": len(session.items),
-            },
-            indent=2,
-        )
-    )

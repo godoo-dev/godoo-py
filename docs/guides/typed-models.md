@@ -42,8 +42,10 @@ references need caller care and must not be treated as a portable graph loader.
 `client.create(instance)` returns a new ID; `client.write(instance)` serializes
 explicitly set writable fields. Relation refs become remote IDs, `None` becomes
 Odoo `False`, and dates/datetimes become wire strings. Readonly/computed fields are
-excluded. Explicit x2many typed writes are designed to raise; fields inherited
-from a read are omitted. Use the raw client API and Odoo command tuples when you
+excluded. Typed create and write raise `OdooValidationError` before RPC for explicit
+x2many updates, including `model_copy(update={"line_ids": []})`. A scalar-only
+copy of a read record still omits inherited x2many fields from the payload.
+Use the raw client API and Odoo command tuples when you
 need explicit x2many operations. Do not assume a copied Pydantic object is a
 complete desired-state resource or that defaults are preserved on create.
 

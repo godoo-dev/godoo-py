@@ -95,7 +95,10 @@ suites through installed libraries outside the source tree:
 
 Docker must be available. The required invocation fails for missing Docker, wrong
 observed major, skipped/empty suites or failed cleanup. Test data, snapshots,
-addons and networks are disposable; evidence and manifests survive teardown.
+addons and networks are disposable. Each mode writes `result.json` alongside
+local diagnostic logs in its `--evidence` directory. CI uploads only `result.json`
+as proof for that mode. The wheels, dependency export and `manifest.json` stay
+together in the separate candidate artifact.
 
 Later-major qualification is explicit, after successful18 for the same wheels:
 
