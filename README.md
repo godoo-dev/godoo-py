@@ -42,6 +42,12 @@ async def main():
 asyncio.run(main())
 ```
 
+Use [documents](docs/getting-started.md#documents) for nested reads
+(`document_read`, `document_search_read`, both READ) and a single
+`document_save` (WRITE) with ordered `$commands` for related records.
+Inspect fields with `document_schema` or pass `validate=True` to check a save.
+Use `call` or `execute_kw` for custom methods and raw RPC arguments.
+
 Use the [getting-started guide](docs/getting-started.md), [service guides](docs/index.md)
 and [API reference](docs/api/client.md) for usage. The [typed-model guide](docs/guides/typed-models.md)
 explains code generation and relation/write boundaries. See [testing](docs/testing.md)
@@ -56,7 +62,7 @@ configuration alone do not establish publication, runtime or consumer acceptance
 
 [Python library targets](docs/library-targets.md) retain product intent and explicit
 language differences. The [organization overview](https://github.com/godoo-dev/.github/blob/main/profile/README.md)
-provides family orientation. Track work in this repository's
-[GitHub issues](https://github.com/godoo-dev/godoo-py/issues).
-Maintainer procedures for agents (checks, docs, capture) are in
-[`.agents/skills/`](.agents/skills).
+provides family orientation. Report bugs and requests in this repository's
+[GitHub issues](https://github.com/godoo-dev/godoo-py/issues). Pull requests
+are not accepted; only collaborators can open them. Maintainers keep their own
+work records in the development hub this project is developed from.

@@ -33,6 +33,8 @@ class TestInferSafetyLevel:
             "search",
             "read",
             "search_read",
+            "web_read",
+            "web_search_read",
             "search_count",
             "fields_get",
             "name_get",
@@ -51,7 +53,7 @@ class TestInferSafetyLevel:
         assert infer_safety_level("unlink") == "DELETE"
 
     def test_write_methods(self) -> None:
-        for method in ("write", "create", "copy", "action_confirm", "custom_method"):
+        for method in ("write", "create", "web_save", "copy", "action_confirm", "custom_method"):
             assert infer_safety_level(method) == "WRITE", f"{method} should be WRITE"
 
     def test_unknown_method_is_write(self) -> None:

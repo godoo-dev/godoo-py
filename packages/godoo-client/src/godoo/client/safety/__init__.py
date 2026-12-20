@@ -13,6 +13,8 @@ READ_METHODS: frozenset[str] = frozenset(
         "search",
         "read",
         "search_read",
+        "web_read",
+        "web_search_read",
         "search_count",
         "fields_get",
         "name_get",

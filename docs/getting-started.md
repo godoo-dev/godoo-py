@@ -125,6 +125,73 @@ Delete records:
 await client.unlink("res.partner", [partner_id])
 ```
 
+## Documents
+
+<!-- atlas: base/web-document-read-save -->
+
+Use a document when you need nested results or want to save a record and
+its lines together. Use `call` or `execute_kw` for custom methods or to control
+the exact RPC payload. Separate writes can commit independently.
+
+This example creates a company with a contact. The specification selects
+the fields returned by each operation. Use a nested `fields` mapping to
+expand a relation. A nested limit can leave some rows with only an ID.
+
+```python
+spec = {"name": {}, "child_ids": {"fields": {"name": {}}}}
+rows = await client.document_save(
+    "res.partner",
+    {
+        "name": "Northwind",
+        "is_company": True,
+        "child_ids": {"$commands": [{"op": "create", "values": {"name": "Sam"}}]},
+    },
+    spec,
+    validate=True,
+)
+company_id = rows[0]["id"]
+updated = await client.document_save(
+    "res.partner", {"name": "Northwind Ltd"}, spec, record_id=company_id
+)
+records = await client.document_read("res.partner", company_id, spec)
+page = await client.document_search_read("res.partner", [["id", "=", company_id]], spec, limit=1)
+print(page["length"], page["records"])
+```
+
+`document_read` accepts one ID or a list. Both read methods use the READ
+safety level, including raw calls to `web_read` and `web_search_read`.
+Each save sends one `web_save` (WRITE), including any nested deletes.
+If a line fails, Odoo rolls back the document. Save returns a list of records.
+
+For One2many and Many2many edits, supply a dictionary containing only
+`$commands`. Operations run in list order. IDs are positive integers.
+
+| Operation | Additional keys | Effect |
+| --- | --- | --- |
+| `create` | `values` | Create and attach a record |
+| `update` | `id`, `values` | Change a related record |
+| `delete` | `id` | Delete the related record |
+| `unlink` | `id` | Remove the link (a cascading One2many can delete the child) |
+| `link` | `id` | Attach an existing record |
+| `clear` | None | Remove all links |
+| `set` | `ids` | Replace the links with this list of IDs |
+
+Each operation uses the `op` key. A `values` dictionary can contain further
+relation edits. Malformed commands raise `OdooValidationError`. Other values,
+including native command lists, pass through without interpretation.
+
+`await client.document_schema("res.partner", depth=1, detail="full")` returns
+`model` and `fields` from the current user's `fields_get`. Basic detail includes
+type, relation, required, readonly and selection where available. Full adds
+string and help. Depth defaults to zero. At depth one or two, Many2one,
+One2many and Many2many fields include nested `fields` up to that level.
+
+Save skips metadata checks by default. With `validate=True`, it reads metadata
+once per model as needed before writing. It raises `OdooValidationError` for
+unknown fields, fields marked readonly (a conservative check), and commands
+on incompatible fields, including inside create and update. Odoo still checks
+values, defaults, record existence and access rights.
+
 ## Using services
 
 High-level services are available as cached properties on the client:

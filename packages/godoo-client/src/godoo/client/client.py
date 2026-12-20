@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, Final, TypeVar, cast, overload
 
+from godoo.client import _documents
 from godoo.client.errors import OdooAuthError, OdooMissingError, OdooSafetyError, OdooValidationError
 from godoo.client.rpc import JsonRpcTransport, OdooSessionInfo
 from godoo.client.safety import (
@@ -495,6 +496,60 @@ class OdooClient:
             if len(batch) < fetch_size:
                 break
             last_id = batch[-1]["id"]
+
+    async def document_read(
+        self, model: str, ids: int | list[int], specification: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        """Read records with a nested field specification (READ). See atlas:base/web-document-read-save."""
+        targets = ids if isinstance(ids, list) else [ids]
+        if not targets:
+            raise OdooValidationError("Expected at least one record ID")
+        args = [[_documents.record_id(i) for i in targets]]
+        return cast("list[dict[str, Any]]", await self.call(model, "web_read", args, {"specification": specification}))
+
+    async def document_search_read(
+        self, model: str, domain: list[Any], specification: dict[str, Any], **kwargs: Any
+    ) -> dict[str, Any]:
+        """Return length and records (READ). Pass limit, offset or order as keywords.
+
+        See atlas:base/web-document-read-save.
+        """
+        kwargs.update(domain=domain, specification=specification)
+        return cast("dict[str, Any]", await self.call(model, "web_search_read", [], kwargs))
+
+    async def document_save(
+        self,
+        model: str,
+        values: dict[str, Any],
+        specification: dict[str, Any],
+        *,
+        record_id: int | None = None,
+        validate: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Create or update one document and return the requested records.
+
+        Prefer this to separate call or execute_kw writes for a record and its lines.
+        Use {"$commands": [{"op": "link", "id": 7}]} for relation edits. One
+        web_save (WRITE) includes every edit, even nested deletes. With validate=True,
+        fields_get checks field names, readonly flags and command targets first.
+        Invalid commands and failed local checks raise OdooValidationError.
+
+        See atlas:base/web-document-read-save.
+        """
+        ids = [] if record_id is None else [_documents.record_id(record_id)]
+        payload = await _documents.Document(self).encode(values, model if validate else None)
+        result = await self.call(model, "web_save", [ids, payload], {"specification": specification})
+        return cast("list[dict[str, Any]]", result)
+
+    async def document_schema(self, model: str, *, depth: int = 0, detail: str = "basic") -> dict[str, Any]:
+        """Return model and fields from fields_get, expanding up to two relation levels.
+
+        Basic includes type, relation, required, readonly and selection where available.
+        Full adds string and help. Invalid options raise OdooValidationError.
+        """
+        if isinstance(depth, bool) or not isinstance(depth, int) or not 0 <= depth <= 2:
+            raise OdooValidationError("Expected integer depth from 0 to 2")
+        return {"model": model, "fields": await _documents.Document(self, detail).schema(model, depth)}
 
     async def fields_get(self, model: str, attributes: list[str] | None = None) -> dict[str, Any]:
         """Return field metadata dict keyed by field name (Odoo's native fields_get shape)."""
