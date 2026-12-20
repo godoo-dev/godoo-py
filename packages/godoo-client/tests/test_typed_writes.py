@@ -210,6 +210,37 @@ async def test_typed_write_datetime_becomes_iso_string(auth_client: OdooClient) 
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("deep", [False, True])
+@pytest.mark.parametrize("line_ids", [[9], []])
+async def test_model_copy_x2many_update_rejected_before_rpc(
+    auth_client: OdooClient, deep: bool, line_ids: list[int]
+) -> None:
+    copied = WritePartner(id=1, name="Original").model_copy(update={"line_ids": line_ids}, deep=deep)
+    with respx.mock:
+        with pytest.raises(OdooValidationError, match="x2many"):
+            await auth_client.create(copied)
+        with pytest.raises(OdooValidationError, match="x2many"):
+            await auth_client.write(copied)
+        assert not respx.calls
+
+
+@pytest.mark.parametrize("deep", [False, True])
+def test_model_copy_tracks_edits_independently(deep: bool) -> None:
+    from godoo.client._pydantic_transform import READ_VALIDATION_CONTEXT, _serialize_for_write
+
+    original = WritePartner.model_validate(
+        {"id": 1, "name": "Original", "line_ids": [9]}, context=READ_VALIDATION_CONTEXT
+    )
+    copied = original.model_copy(update={"name": "Updated"}, deep=deep)
+    assert _serialize_for_write(copied) == {"name": "Updated"}
+
+    copied.line_ids = []
+    with pytest.raises(OdooValidationError, match="x2many"):
+        _serialize_for_write(copied.model_copy(deep=deep))
+    assert _serialize_for_write(original) == {"name": "Original"}
+
+
+@pytest.mark.asyncio
 async def test_typed_write_x2many_raises(auth_client: OdooClient) -> None:
     """WRITE-05 / CR-01 contract (c): explicit post-init x2many assignment raises before any RPC."""
     with respx.mock:

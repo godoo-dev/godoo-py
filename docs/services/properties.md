@@ -139,19 +139,31 @@ before retrying to avoid duplicate records. Typed instances remain supported by
 `PropertyBinding.create()`. Use `property_definitions.bind({})` for definition-aware
 creation using technical IDs only.
 
+## Unset values on read
+
+Odoo 19 can return a property entry without a `value` key. Definition-aware
+reads return `None` for an omitted scalar, including a boolean, and `[]` for
+omitted tags or many2many values. They preserve defaults returned by the
+server and explicit boolean `False`. If Odoo 18 returns `False` for an unset
+boolean, the client cannot distinguish it from an explicit `False`.
+
+A missing non-separator entry, duplicate or unexpected ID, changed type or
+comodel, unsupported kind or malformed value still raises `PropertyValueError`.
+The legacy conversion and safe-update helpers still require a `value` key.
+
 ## Patch values
 
 An omitted key leaves the property untouched. `None` requests clearing. Explicit
 zero, `False`, empty strings and empty lists are preserved for their valid kinds;
 `False` is a boolean patch value, while other scalar kinds use `None` to clear.
-Odoo18 `project.task` reads an explicitly written empty char as unset (`None`
-in this API); preserving the outgoing empty string does not promise a distinct
-stored/readback state. Tags and many2many use whole-list replacement; Odoo relation-command arrays are
+For an explicitly written empty char on `project.task`, the client returns
+`None` when Odoo 18 reports it as unset and preserves `""` when Odoo 19
+returns the empty string. Tags and many2many use whole-list replacement; Odoo relation-command arrays are
 not accepted.
 
 | Odoo kind | Read value | Patch value | Read after clearing |
 | --- | --- | --- | --- |
-| boolean | `bool` | `bool` or `None` | `False` |
+| boolean | `bool` or `None` | `bool` or `None` | `False` if returned, `None` if omitted |
 | integer | `int` or `None` | `int` or `None` | `None` |
 | float | finite number or `None` | finite `int`/`float` or `None` | `None` |
 | char | `str` or `None` | `str` or `None` | `None` |
@@ -203,7 +215,10 @@ No uncertain write is retried automatically.
 Odoo properties writes replace the stored value set. Sparse updates therefore
 read current values, normalize them, merge changes and write a complete value-only
 dictionary. This preserves supported server-visible unbound properties and avoids
-forwarding definition metadata or definition-change flags.
+forwarding definition metadata or definition-change flags. The merged dictionary
+encodes unset scalars as `False` and unset collections as `[]`, even when the
+read omitted their values. Patching another property can therefore turn an
+unset boolean into an explicit `False`.
 
 The operation is non-atomic. It cannot preserve hidden stored keys absent from the
 current definition, prevent concurrent lost updates, or prevent a task move after

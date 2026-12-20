@@ -162,9 +162,10 @@ def _decode_entry(entry: dict[str, Any], definition: PropertyDefinition) -> Any:
     name = definition.id
     if entry.get("type") != definition.type or (entry.get("comodel") or None) != definition.comodel:
         raise PropertyValueError(f"Property metadata changed during read for {name!r}.")
-    if "value" not in entry:
-        raise PropertyValueError(f"Missing value for property {name!r} in read.")
-    return value_for(definition, entry["value"], reading=True)
+    # Odoo 19 can omit unset values. Only booleans distinguish omission from a supplied False.
+    if definition.type == "boolean" and "value" not in entry:
+        return None
+    return value_for(definition, entry.get("value"), reading=True)
 
 
 def encode_values(values: Mapping[str, Any], definitions: Mapping[str, PropertyDefinition]) -> dict[str, Any]:

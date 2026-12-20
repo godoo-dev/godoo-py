@@ -260,11 +260,11 @@ async def test_scalar_zero_false_empty_and_type_aware_clear(property_sandbox: Pr
     assert task.properties[ids["ratio"]] == 0.0
     assert task.properties[ids["ratio"]] is not False
     assert task.properties[ids["active"]] is False
-    # Observe server normalization separately from the public codec. The client
-    # sends "" (covered by exact payload tests), but project.task readback is unset.
+    # Odoo 18 can return False for an empty char. Preserve an empty string when returned.
     raw_note = next(entry["value"] for entry in task.record[FIELD] if entry["name"] == ids["note"])
-    assert raw_note is False
-    assert task.properties[ids["note"]] is None
+    assert raw_note is False or raw_note == ""
+    expected_note = None if raw_note is False else ""
+    assert task.properties[ids["note"]] == expected_note
     # Compare a direct RPC dictionary write with the service path before treating
     # this collapse as Odoo behavior rather than a client serialization defect.
     direct_task_id = await sandbox.create_task()
@@ -272,10 +272,10 @@ async def test_scalar_zero_false_empty_and_type_aware_clear(property_sandbox: Pr
     assert before == "Keep this note"
     direct = sandbox.initial_values() | explicit
     assert await client.write(MODEL, direct_task_id, {FIELD: direct}) is True
-    raw_note = next(entry["value"] for entry in await sandbox.raw(direct_task_id) if entry["name"] == ids["note"])
-    assert raw_note is False
+    direct_note = next(entry["value"] for entry in await sandbox.raw(direct_task_id) if entry["name"] == ids["note"])
+    assert direct_note == raw_note
     direct_task = await client.properties.read(MODEL, direct_task_id, field=FIELD)
-    assert direct_task.properties[ids["note"]] is None
+    assert direct_task.properties[ids["note"]] == expected_note
     for name in ("priority", "tags", "day", "moment", "owner", "reviewers"):
         assert task.properties[ids[name]] == sandbox.initial_values()[ids[name]]
 
@@ -604,14 +604,24 @@ async def test_bound_create_uses_server_defaults_and_captured_parent(property_sa
             {"name": "Omitted properties"},
             {"name": "Empty properties", FIELD: {}},
             {"name": "Sparse properties", FIELD: {"priority": ids["low"]}},
+            {"name": "Zero estimate", FIELD: {ids["estimate"]: 0}},
             {"name": "Explicit clears", FIELD: {"priority": None, ids["estimate"]: None}},
         ]
     )
     sandbox.tasks.extend(task_ids)
     tasks = await bound.read(task_ids)
     assert all(task.record["project_id"][0] == sandbox.project_id for task in tasks)
-    assert [task.properties[ids["priority"]] for task in tasks] == [ids["high"], ids["high"], ids["low"], None]
-    assert [task.properties[ids["estimate"]] for task in tasks] == [7, 7, 7, None]
+    priorities = [task.properties[ids["priority"]] for task in tasks]
+    assert priorities == [ids["high"], ids["high"], ids["low"], ids["high"], None]
+    assert [task.properties[ids["estimate"]] for task in tasks] == [7, 7, 7, 0, None]
+    sparse = tasks[3]
+    assert sparse.properties[ids["estimate"]] is not False
+    assert sparse.properties[ids["owner"]] is None
+    assert sparse.properties[ids["day"]] is None
+    assert sparse.properties[ids["reviewers"]] == []
+    assert sparse.properties[ids["tags"]] == []
+    flag = next(entry for entry in sparse.record[FIELD] if entry["name"] == ids["active"])
+    assert sparse.properties[ids["active"]] is (False if "value" in flag else None)
     assert await sandbox.parent_definitions() == definitions
 
 

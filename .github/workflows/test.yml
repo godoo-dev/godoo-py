@@ -47,7 +47,7 @@ jobs:
         if: always()
         with:
           name: proof-offline
-          path: ${{ runner.temp }}/proof/offline
+          path: ${{ runner.temp }}/proof/offline/result.json
           if-no-files-found: error
 
   package:
@@ -71,7 +71,7 @@ jobs:
         if: always()
         with:
           name: proof-package
-          path: ${{ runner.temp }}/proof/package
+          path: ${{ runner.temp }}/proof/package/result.json
           if-no-files-found: error
 
   odoo18:
@@ -96,7 +96,7 @@ jobs:
         if: always()
         with:
           name: proof-odoo18
-          path: ${{ runner.temp }}/proof/odoo18
+          path: ${{ runner.temp }}/proof/odoo18/result.json
           if-no-files-found: error
 
   required:
@@ -146,5 +146,5 @@ jobs:
         if: always()
         with:
           name: proof-odoo19
-          path: ${{ runner.temp }}/proof/odoo19
+          path: ${{ runner.temp }}/proof/odoo19/result.json
           if-no-files-found: error

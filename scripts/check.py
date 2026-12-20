@@ -63,7 +63,6 @@ def run(args: list[str], evidence: Path, label: str, *, cwd: Path = ROOT, env: d
     print(f"[{label}] {' '.join(map(str, args))}", flush=True)
     with (evidence / f"{label}.log").open("w") as output:
         result = subprocess.run(args, cwd=cwd, env=env, stdout=output, stderr=subprocess.STDOUT)
-    write_json(evidence / f"{label}.json", {"command": args, "cwd": str(cwd), "exit": result.returncode})
     if result.returncode:
         print((evidence / f"{label}.log").read_text()[-12000:], file=sys.stderr)
         raise RuntimeError(f"{label} exited {result.returncode}; see {evidence}")
@@ -231,7 +230,7 @@ def package(artifacts: Path, evidence: Path, scratch: Path) -> None:
 
 
 def odoo(major: int, artifacts: Path, evidence: Path, scratch: Path, baseline: Path | None) -> None:
-    manifest = verify_manifest(artifacts)
+    verify_manifest(artifacts)
     if os.environ.get("ODOO_VERSION", f"{major}.0") not in (str(major), f"{major}.0"):
         raise RuntimeError("explicit ODOO_VERSION differs from supported verification target")
     if major == 19:
@@ -269,7 +268,6 @@ def odoo(major: int, artifacts: Path, evidence: Path, scratch: Path, baseline: P
             "TESTCONTAINERS_RYUK_DISABLED": "true",
         }
     )
-    write_json(evidence / "candidate.json", manifest)
     run(
         [
             str(python),
@@ -340,7 +338,7 @@ def main() -> None:
                 )
                 check_junit(evidence / "unit.xml")
                 run(
-                    ["uv", "run", "--frozen", "mkdocs", "build", "--strict", "--site-dir", str(evidence / "site")],
+                    ["uv", "run", "--frozen", "mkdocs", "build", "--strict", "--site-dir", str(scratch / "site")],
                     evidence,
                     "docs",
                 )

@@ -8,8 +8,11 @@ inside a dispatch-branch function body (D-04, D-08).
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, ClassVar, get_args, get_origin
+from typing import TYPE_CHECKING, Any, ClassVar, Self, get_args, get_origin
 from weakref import WeakKeyDictionary
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 from godoo.client.typed import Ref
 from pydantic import BaseModel, create_model, model_validator
@@ -135,7 +138,7 @@ class OdooBaseModel(BaseModel):
     ``_user_set_fields`` is a per-instance ``set[str]`` of field names the **user**
     wrote — whether via constructor kwargs, plain ``model_validate``, or
     post-construction attribute assignment. It is seeded by ``model_post_init`` and
-    extended by ``__setattr__``.
+    extended by ``__setattr__``. Each ``model_copy`` tracks its own updates.
 
     The discriminator between a *read-built* instance and a *user-built* one is the
     pydantic validation context: the read path (``_validate_typed`` in client.py)
@@ -162,6 +165,7 @@ class OdooBaseModel(BaseModel):
     - (b) read → change a scalar → write → read-inherited x2many omitted, no raise.
     - (c1) ``Model(name='X', child_ids=[...])`` x2many ctor kwarg → raise.
     - (c2) ``m.child_ids = [...]`` post-construction → raise.
+    - (c3) ``m.model_copy(update={"child_ids": []})`` explicit clear → raise.
     """
 
     __odoo_model__: ClassVar[str]
@@ -179,6 +183,13 @@ class OdooBaseModel(BaseModel):
         # Use object.__setattr__ to bypass our own __setattr__ guard and avoid
         # accidentally recording '_user_set_fields' itself as a mutated field.
         object.__setattr__(self, "_user_set_fields", user_set)
+
+    def model_copy(self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Self:
+        """Keep prior writes and track explicit updates independently of the original."""
+        copied = super().model_copy(update=update, deep=deep)
+        user_set: set[str] = object.__getattribute__(self, "_user_set_fields")
+        object.__setattr__(copied, "_user_set_fields", user_set.union(update or ()))
+        return copied
 
     def __setattr__(self, name: str, value: Any) -> None:
         """Track post-construction field mutations for x2many write guard (CR-01)."""
@@ -340,7 +351,7 @@ def _serialize_for_write(instance: OdooBaseModel) -> dict[str, Any]:
       date -> ISO-format string
 
     x2many guard semantics (CR-01) — keyed off ``_user_set_fields`` (see OdooBaseModel):
-    - User-written x2many (constructor kwarg OR post-construction assignment) → RAISE.
+    - User-written x2many (constructor kwarg, assignment or model_copy update) → RAISE.
     - Read-inherited x2many (populated via the read path's read-flagged model_validate,
       never written by the caller) → omitted from the payload, no raise. This enables
       the read→modify-scalar→write roundtrip without dropping any user-intended write.

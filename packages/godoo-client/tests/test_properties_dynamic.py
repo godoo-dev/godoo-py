@@ -407,6 +407,7 @@ async def test_malformed_unbound_visible_values_refuse_merged_write(api, fault):
     elif fault == "unknown":
         raw.append({"name": "x_hidden", "type": "char", "value": "hidden"})
     elif fault == "metadata":
+        del raw[7]["value"]
         raw[7]["comodel"] = "res.users"
     elif fault == "relation":
         raw[7]["value"] = ["not-an-id", "Alice"]
@@ -427,6 +428,7 @@ async def test_unsupported_unbound_kind_is_inspectable_but_blocks_read_and_merge
     transport.definitions.append({"name": "x_unknown", "string": "Future", "type": kind})
     snapshot = await definitions(client)
     assert snapshot["x_unknown"].type == kind
+    transport.raw[1] = deepcopy(transport.definitions)
     bound = snapshot.bind({"estimate": {"id": "x_estimate"}})
     with pytest.raises(PropertyValueError, match="Unsupported"):
         await bound.read(1)
@@ -841,18 +843,23 @@ async def test_public_converter_requires_relational_metadata_and_normalizes_disp
         client.properties.properties_to_write_format([{"name": "x_owner", "value": [7, "Alice"]}])
 
 
-@pytest.mark.parametrize("legacy", [False, True])
-async def test_missing_value_entry_rejects_entire_batch(api, legacy):
+async def test_omitted_values_decode_as_unset_and_allow_merged_patches(api):
     client, transport = api
     bound = await binding(client)
-    raw = [{**deepcopy(d), "value": deepcopy(VALUES.get(d["name"]))} for d in DEFINITIONS]
-    del next(entry for entry in raw if entry["name"] == "x_text")["value"]
-    transport.raw[2] = raw
+    transport.raw[2] = deepcopy(DEFINITIONS)
+    task = await bound.read(2)
+    assert dict(task.properties) == {name: [] if name in ("x_tags", "x_watchers") else None for name in VALUES}
+
+    await bound.patch_many([1, 2], {"estimate": 0})
+    assert_payload(transport, 1, {"x_estimate": 0})
+    assert_payload(transport, 2, {**dict.fromkeys(VALUES, False), "x_estimate": 0, "x_tags": [], "x_watchers": []})
+
+
+async def test_legacy_missing_value_entry_rejects_entire_batch(api):
+    client, transport = api
+    transport.raw[2] = deepcopy(DEFINITIONS)
     with pytest.raises(PropertyValueError, match="Missing value"):
-        if legacy:
-            await client.properties.update_safely_batch(MODEL, [1, 2], FIELD, {"x_estimate": 0})
-        else:
-            await bound.patch_many([1, 2], {"estimate": 0})
+        await client.properties.update_safely_batch(MODEL, [1, 2], FIELD, {"x_estimate": 0})
     assert transport.writes == []
 
 

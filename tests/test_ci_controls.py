@@ -127,18 +127,21 @@ def test_promotion_accepts_matching_committed_main_candidate(candidate) -> None:
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("fault", ["artifact", "proof", "missing-proof", "version", "source", "dirty"])
+@pytest.mark.parametrize("fault", ["artifact", "proof", "missing-proof", "failed-proof", "version", "source", "dirty"])
 def test_promotion_rejects_mismatched_candidate_or_proof(candidate, fault: str) -> None:
     root, artifacts, proof, _ = candidate
     if fault == "artifact":
         next(artifacts.glob("*.whl")).write_bytes(b"tampered")
     elif fault == "missing-proof":
         (proof / "odoo18/result.json").unlink()
-    elif fault == "proof":
-        p = proof / "odoo18/result.json"
-        record = json.loads(p.read_text())
-        record["manifest_sha256"] = "0" * 64
-        p.write_text(json.dumps(record))
+    elif fault in ("proof", "failed-proof"):
+        result = proof / "odoo18/result.json"
+        record = json.loads(result.read_text())
+        if fault == "failed-proof":
+            record["passed"] = False
+        else:
+            record["manifest_sha256"] = "0" * 64
+        result.write_text(json.dumps(record))
     elif fault in ("version", "source"):
         p = artifacts / "manifest.json"
         record = json.loads(p.read_text())
