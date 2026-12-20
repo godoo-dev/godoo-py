@@ -151,22 +151,22 @@ class Introspector:
         return schemas[name]
 
     async def get_schemas(self, names: list[str], *, bypass_cache: bool = False) -> dict[str, ModelSchema]:
-        """Batch schema fetch. Issues one RPC for all requested models.
+        """Return cached and newly fetched schemas together, keyed by model name.
 
+        Fetches only uncached models unless bypass_cache=True.
         Warms the per-instance cache for every model returned.
         Raises OdooValidationError for empty names list.
         Raises OdooValidationError if any name is an empty string.
         """
         _validate_names(names)
 
-        # Check cache first (unless bypassing). On a partial hit only the missing
-        # models are fetched and returned.
+        # Keep cache hits in the result while fetching the remaining models.
+        result: dict[str, ModelSchema] = {}
         if not bypass_cache:
-            hits = {n: self._cache.get(n) for n in names}
-            missing = [n for n in names if hits[n] is None]
-            if not missing:
-                return {n: hit for n, hit in hits.items() if hit is not None}
-            names = missing
+            result = {n: hit for n in names if (hit := self._cache.get(n)) is not None}
+            names = [n for n in names if n not in result]
+            if not names:
+                return result
 
         # ------------------------------------------------------------------
         # RPC 1: ir.model metadata
@@ -201,7 +201,6 @@ class Introspector:
         # ------------------------------------------------------------------
         # Build ModelSchema instances and warm cache
         # ------------------------------------------------------------------
-        result: dict[str, ModelSchema] = {}
         for model_name in names:
             if model_name not in model_info:
                 # Model not found in ir.model — skip (caller raises OdooMissingError)

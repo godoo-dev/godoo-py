@@ -205,6 +205,27 @@ async def test_get_schema_bypass_cache(auth_client):
 
 @respx.mock
 @pytest.mark.asyncio
+async def test_get_schemas_partial_cache_hit(auth_client):
+    responses = iter(
+        [
+            _rpc_response([{"model": "res.partner", "name": "Partner"}]),
+            _rpc_response([]),
+            _rpc_response([{"model": "res.users", "name": "Users"}]),
+            _rpc_response([]),
+        ]
+    )
+    respx.post(f"{BASE_URL}/jsonrpc").mock(side_effect=responses)
+    introspector = Introspector(auth_client)
+    partner = await introspector.get_schema("res.partner")
+
+    result = await introspector.get_schemas(["res.partner", "res.users"])
+
+    assert result["res.partner"] is partner
+    assert result["res.users"].display_name == "Users"
+
+
+@respx.mock
+@pytest.mark.asyncio
 async def test_get_schemas_batch_one_rpc(auth_client):
     """get_schemas for two models issues one batch RPC (not one per model)."""
     model_records = [
