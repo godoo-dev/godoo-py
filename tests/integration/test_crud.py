@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
+from godoo.client.errors import OdooRpcError
 
 if TYPE_CHECKING:
     from godoo.client import OdooClient
@@ -65,3 +66,24 @@ class TestCRUDIntegration:
         count = await client.search_count("res.partner")
         assert isinstance(count, int)
         assert count > 0
+
+    async def test_partner_document_rollback(self, client: OdooClient) -> None:
+        model = "res.partner"
+        spec = {"name": {}, "category_id": {"fields": {"name": {}}}}
+        tag = await client.create("res.partner.category", {"name": "Document tag"})
+        partner = None
+        try:
+            values = {"name": "Document", "category_id": {"$commands": [{"op": "link", "id": tag}]}}
+            rows = await client.document_save(model, values, spec, validate=True)
+            partner = rows[0]["id"]
+            assert rows[0]["category_id"][0]["name"] == "Document tag"
+            page = await client.document_search_read(model, [["id", "=", partner]], spec, limit=1)
+            assert page["records"] == rows
+            bad = {"name": "Changed", "category_id": {"$commands": [{"op": "link", "id": 2147483647}]}}
+            with pytest.raises(OdooRpcError):
+                await client.document_save(model, bad, spec, record_id=partner)
+            assert await client.document_read(model, partner, spec) == rows
+        finally:
+            if partner is not None:
+                await client.unlink(model, partner)
+            await client.unlink("res.partner.category", tag)

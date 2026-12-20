@@ -1,5 +1,10 @@
 # Contributing to godoo
 
+Report bugs and requests in this repository's
+[issues](https://github.com/godoo-dev/godoo-py/issues). Pull requests are not
+accepted; only collaborators can open them. The rest of this guide covers
+building and checking the source.
+
 ## Dev Setup
 
 ```bash
@@ -11,8 +16,9 @@ uv run pytest packages/ tests/ --import-mode=importlib -m "not integration"  # v
 
 ## Integration branch
 
-`main` is the sole long-lived integration and release branch. Start temporary
-feature branches from current `origin/main` and target `main` for review.
+`main` is the sole long-lived integration and release branch. Collaborators
+start temporary feature branches from current `origin/main` and target `main`
+for review.
 Keep dirty or active checkouts on their existing branches until their work is
 preserved and their owners can move them safely.
 
@@ -105,7 +111,7 @@ the type check. The project's Claude Code settings enable the official
 `pyright-lsp` plugin, which starts `pyright-langserver` from `PATH`, so start the
 editor or agent with the workspace environment active (for example
 `source .venv/bin/activate`). Agent working files go in the git-ignored
-`.scratch/` directory. Maintainer procedures for agents are in `.agents/skills/`.
+`.scratch/` directory.
 
 Each tool pin lives in one place and is bumped by hand in its own PR:
 

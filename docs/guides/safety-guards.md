@@ -32,8 +32,8 @@ safety = SafetyContext(confirm=confirm_handler)
 
 | Level | When | Blocked? |
 |---|---|---|
-| `READ` | `search`, `read`, `search_read`, `search_count`, etc. | Never |
-| `WRITE` | `create`, `write`, `message_post`, and any unknown method | If `confirm` returns `False` |
+| `READ` | `search`, `read`, `search_read`, `search_count`, `web_read`, `web_search_read`, etc. | Never |
+| `WRITE` | `create`, `write`, `web_save`, `message_post`, and any unknown method | If `confirm` returns `False` |
 | `DELETE` | `unlink` | If `confirm` returns `False` |
 
 The level is inferred from the RPC method name via `infer_safety_level`.
