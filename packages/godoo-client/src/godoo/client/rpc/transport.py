@@ -143,7 +143,7 @@ class JsonRpcTransport:
     def _categorize_error(self, error_dict: dict[str, Any]) -> OdooRpcError:
         """Map a JSON-RPC error dict to a specific OdooRpcError subclass."""
         code: int | None = error_dict.get("code")
-        message: str = error_dict.get("message", "Unknown RPC error")
+        message: str = error_dict.get("message") or ""
         data: dict[str, Any] = error_dict.get("data") or {}
 
         exception_type: str = (data.get("exception_type") or "").lower()

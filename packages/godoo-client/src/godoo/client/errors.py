@@ -7,28 +7,31 @@ if TYPE_CHECKING:
     from godoo.client.safety import OperationInfo
 
 # -- Path-stripping patterns (D-03, D-15) ------------------------------------
-_POSIX_PATH_RE = re.compile(r'File "(/[^"]+)"')
-_WIN_PATH_RE = re.compile(r'File "([A-Za-z]:[^"]+)"')
+_ROOT = r"(?:/(?!/)|[A-Za-z]:[\\/]|\\\\)"
+_QUOTED_PATH = re.compile(rf"""(["']){_ROOT}(?:(?!\1)[^\r\n])+\1""")
+_TOKEN = r"""[^\s"'<>(),;:]+"""
+_URL_OR_PATH = re.compile(
+    rf"""(?i:\bfile://[^\s"'<>]+)|(?P<url>\b[\w+.-]+://[^\s"'<>]+)"""
+    rf"""|(?<![\w./\\]){_ROOT}{_TOKEN}(?: (?=[\w.-]+\\){_TOKEN})*(?<![.!?])"""
+)
 
 
-def _strip_paths(text: str) -> str:
-    """Replace filesystem paths embedded in Python traceback format strings."""
-    text = _POSIX_PATH_RE.sub('File "<server-path>"', text)
-    text = _WIN_PATH_RE.sub('File "<server-path>"', text)
-    return text
+def _display_message(value: object) -> str | None:
+    """Redact quoted paths (including spaces) and standalone absolute path tokens."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = _QUOTED_PATH.sub(r"\1<server-path>\1", value)
+    return _URL_OR_PATH.sub(lambda match: match["url"] or "<server-path>", text)
 
 
 def _extract_human_message(data: dict[str, Any] | None) -> str | None:
     """Return clean human-readable message from fault data, path-stripped as defense-in-depth."""
     if not data:
         return None
-    msg: str | None = data.get("message") or None
-    if not msg:
-        args = data.get("arguments")
-        msg = args[0] if args else None
-    if msg:
-        msg = _strip_paths(msg)
-    return msg or None
+    arguments = data.get("arguments")
+    if isinstance(arguments, (list, tuple)) and arguments:
+        arguments = arguments[0]
+    return _display_message(data.get("message")) or _display_message(arguments)
 
 
 def _extract_model_name(data: dict[str, Any] | None) -> str | None:
@@ -80,7 +83,7 @@ class OdooRpcError(OdooError):
         data: dict[str, Any] | None = None,  # kwarg name PRESERVED for transport.py compat (D-06)
         cause: Exception | None = None,
     ) -> None:
-        super().__init__(message)
+        super().__init__(_display_message(message) or "Unknown RPC error")
         self.code = code
         self.raw: dict[str, Any] | None = data  # RENAMED from self.data (D-05)
         self.human_message: str | None = _extract_human_message(data)

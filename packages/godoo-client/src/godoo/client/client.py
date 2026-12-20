@@ -100,6 +100,14 @@ class OdooClientConfig:
     transport_factory: Callable[[OdooClientConfig], Transport] | None = field(default=None)
 
 
+def _is_model_class(model: Any) -> bool:
+    return isinstance(model, type) and hasattr(model, "__odoo_model__")
+
+
+def _is_model_instance(model: Any) -> bool:
+    return not isinstance(model, type) and hasattr(model, "__odoo_model__")
+
+
 def _validate_typed(target: type[Any], raw: dict[str, Any]) -> Any:
     """Validate a raw Odoo record dict into a typed model, mapping pydantic failures.
 
@@ -280,20 +288,21 @@ class OdooClient:
         fields: list[str] | None = None,
         **kwargs: Any,
     ) -> Any:
-        # Empty list is unambiguously the list[Ref] case → resolve to empty result (WR-01).
-        if isinstance(model, list) and not model:
-            return []
-        # Ref / list[Ref] dispatch — D-01, D-02, D-03
         if isinstance(model, Ref):
             return (await self._resolve_refs([model]))[0]
-        if isinstance(model, list) and isinstance(model[0], Ref):
+        if isinstance(model, list):
+            if not all(isinstance(item, Ref) for item in model):
+                raise OdooValidationError("read expects a list of Ref objects")
             return await self._resolve_refs(model)
 
-        id_list = [ids] if isinstance(ids, int) else (ids or [])
+        if ids is None:
+            raise OdooValidationError("read requires ids for a model name or class")
+        id_list = [ids] if isinstance(ids, int) else ids
 
-        # Typed dispatch — duck-typed guard; never imports pydantic at module level (D-04)
-        if hasattr(model, "__odoo_model__"):
+        if _is_model_class(model):
             return await self._read_typed(cast("type[Any]", model), id_list, fields, kwargs)
+        if not isinstance(model, str):
+            raise OdooValidationError("read expects a model name, model class, Ref or list of Refs")
 
         # str path — UNCHANGED from v1.0 (TYPED-04 regression invariant)
         if fields is not None:
@@ -305,7 +314,7 @@ class OdooClient:
         # field yields _target_cls=None, and Ref[object] yields _target_cls=object — both
         # lack __odoo_model__ and would otherwise route the class object into the str RPC
         # path as a model name (CR-02). Reject them up front with a typed error (D-03).
-        bad = [r for r in refs if not hasattr(r._target_cls, "__odoo_model__")]
+        bad = [r for r in refs if not _is_model_class(r._target_cls)]
         if bad:
             raise OdooValidationError(
                 f"Cannot resolve Ref(id={bad[0].id}): target {bad[0]._target_cls!r} "
@@ -405,8 +414,9 @@ class OdooClient:
         if order is not None:
             kwargs["order"] = order
 
-        # Typed dispatch — duck-typed guard; never imports pydantic at module level (D-04)
-        if hasattr(model, "__odoo_model__"):
+        if not isinstance(model, str):
+            if not _is_model_class(model):
+                raise OdooValidationError("search_read expects a model name or model class")
             try:
                 from godoo.client._pydantic_transform import derive_partial_model
             except ModuleNotFoundError as exc:
@@ -628,8 +638,7 @@ class OdooClient:
         Dict path: pass model str + single dict → int; list of dicts → list[int].
         Raises OdooValidationError locally if the list is empty (no RPC call made).
         """
-        # Typed dispatch — duck-typed guard; never imports pydantic at module level (D-04)
-        if hasattr(model, "__odoo_model__"):
+        if _is_model_instance(model):
             try:
                 from godoo.client._pydantic_transform import _serialize_for_write
             except ModuleNotFoundError as exc:
@@ -638,7 +647,8 @@ class OdooClient:
                 ) from exc
             payload = _serialize_for_write(model)
             return cast("int", await self.call(model.__odoo_model__, "create", [payload], kwargs))
-        # Dict path — unchanged from v1.0
+        if not isinstance(model, str) or values is None:
+            raise OdooValidationError("create expects a model instance or a model name and values")
         if isinstance(values, list):
             if not values:
                 raise OdooValidationError("Cannot create with empty list of values")
@@ -664,8 +674,7 @@ class OdooClient:
         values: Any = None,
         **kwargs: Any,
     ) -> bool:
-        # Typed dispatch — duck-typed guard; never imports pydantic at module level (D-04)
-        if hasattr(model, "__odoo_model__"):
+        if _is_model_instance(model):
             if model.id is None:
                 raise OdooValidationError(
                     f"Cannot write {model.__odoo_model__!r}: instance.id is None (record not yet created)."
@@ -678,7 +687,8 @@ class OdooClient:
                 ) from exc
             payload = _serialize_for_write(model)
             return cast("bool", await self.call(model.__odoo_model__, "write", [[model.id], payload], kwargs))
-        # Dict path — unchanged from v1.0
+        if not isinstance(model, str) or ids is None or values is None:
+            raise OdooValidationError("write expects a model instance or a model name, ids and values")
         if isinstance(ids, int):
             ids = [ids]
         return cast("bool", await self.call(model, "write", [ids, values], kwargs))
