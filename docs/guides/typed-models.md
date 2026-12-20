@@ -32,12 +32,16 @@ reads derive a partial shape. Wire `False`, date/datetime strings and many2one p
 are transformed by the typed layer.
 
 `Ref[T]` represents a relation; reading a ref resolves one target, and reading a
-list batches targets by model. This is single-level resolution. Arbitrary recursive
+list batches targets by model and returns records in input order. `read([])` returns
+`[]` without an RPC. Every element must be a `Ref` targeting a typed model class;
+otherwise `read` raises `OdooValidationError` before fetching any records.
+This is single-level resolution. Arbitrary recursive
 nesting, cycle handling and nested-child writes are outside the present interface.
-A target must carry resolvable generated model metadata; unresolved/heterogeneous
-references need caller care and must not be treated as a portable graph loader.
 
 ## Write boundaries
+
+Pass a class to typed reads and an instance to typed writes. Swapping them
+raises `OdooValidationError` before the client sends a request.
 
 `client.create(instance)` returns a new ID; `client.write(instance)` serializes
 explicitly set writable fields. Relation refs become remote IDs, `None` becomes

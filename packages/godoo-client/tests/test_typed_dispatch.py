@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from typing import TYPE_CHECKING, ClassVar
+from unittest.mock import patch
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -52,6 +53,28 @@ class TinyPartner(OdooBaseModel):
     id: int
     name: str | None = None
     parent_id: Ref[TinyPartner] | None = None
+
+
+@pytest.mark.parametrize(
+    ("method", "args"),
+    [
+        ("read", ("x",)),
+        ("read", (TinyPartner,)),
+        ("read", (TinyPartner(id=1), 1)),
+        ("search_read", (TinyPartner(id=1),)),
+    ],
+)
+async def test_invalid_read_dispatch_skips_rpc(auth_client: OdooClient, method: str, args: tuple[object, ...]) -> None:
+    with patch.object(auth_client, "call") as rpc:
+        with pytest.raises(OdooValidationError):
+            await getattr(auth_client, method)(*args)
+        rpc.assert_not_called()
+
+
+async def test_read_explicit_empty_ids(auth_client: OdooClient) -> None:
+    with patch.object(auth_client, "call", return_value=[]) as rpc:
+        assert await auth_client.read("x", []) == []
+        rpc.assert_awaited_once_with("x", "read", [[]], {})
 
 
 # ------------------------------------------------------------------

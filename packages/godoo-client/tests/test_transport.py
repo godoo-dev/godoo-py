@@ -47,6 +47,47 @@ def transport():
     yield t
 
 
+@pytest.mark.parametrize("source", ["message", "arguments", "fallback"])
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Cannot read /srv/odoo/demo.py.", "Cannot read <server-path>."),
+        ('File "/srv/a.py", line 2', 'File "<server-path>", line 2'),
+        (r'File "C:\Program Files\demo.py"', 'File "<server-path>"'),
+        (r"Check C:\Program Files\demo.py now", "Check <server-path> now"),
+        ("See file:///srv/odoo/demo.py", "See <server-path>"),
+        ('Expected "/" got "x"', 'Expected "/" got "x"'),
+        (r"Check C:\odoo\demo.py or D:/data/x", "Check <server-path> or <server-path>"),
+        (r"Missing \\server\share\demo.py", "Missing <server-path>"),
+        ("Read/write A/B or 1 / 2", "Read/write A/B or 1 / 2"),
+        ("See https://example.org/a/b?next=/help", "See https://example.org/a/b?next=/help"),
+        ("/srv/demo.py https://example.org/a/b", "<server-path> https://example.org/a/b"),
+    ],
+)
+def test_rpc_display_sources(transport, source, text, expected):
+    data = {"exception_type": "validation_error", "debug": "private traceback"}
+    if source != "fallback":
+        data[source] = text
+    error = transport._categorize_error({"message": text if source == "fallback" else "Error", "data": data})
+    assert isinstance(error, OdooValidationError)
+    assert error.raw is data
+    assert str(error) == error.to_json()["message"] == expected
+    assert error.human_message == error.to_json()["human_message"] == (None if source == "fallback" else expected)
+    assert "private traceback" not in str(error.to_json())
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [("hello", "hello"), (["first /srv/a.py", "second"], "first <server-path>"), ([], None), (None, None)],
+)
+@pytest.mark.parametrize("message", [None, "", "  "])
+def test_rpc_empty_messages(transport, arguments, expected, message):
+    data = {"message": " ", "arguments": arguments, "debug": "private traceback"}
+    error = transport._categorize_error({"message": message, "data": data})
+    assert str(error) == error.to_json()["message"] == (expected or "Unknown RPC error")
+    assert error.human_message == error.to_json()["human_message"] == expected
+
+
 @respx.mock
 @pytest.mark.asyncio
 async def test_authenticate_success(transport):

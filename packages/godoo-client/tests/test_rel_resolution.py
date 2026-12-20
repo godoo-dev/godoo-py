@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar
+from unittest.mock import patch
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -135,6 +136,16 @@ async def test_read_heterogeneous_list_preserves_order(auth_client: OdooClient) 
 # ------------------------------------------------------------------
 # REL-04: Untyped-ref guard — raises before any RPC
 # ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("invalid_index", [0, 1])
+async def test_read_mixed_ref_list_skips_rpc(auth_client: OdooClient, invalid_index: int) -> None:
+    refs: list[object] = [Ref(id=1, name="Partner", _target_cls=TinyPartner)]
+    refs.insert(invalid_index, 2)
+    with patch.object(auth_client, "call") as rpc:
+        with pytest.raises(OdooValidationError):
+            await auth_client.read(refs)
+        rpc.assert_not_called()
 
 
 @respx.mock

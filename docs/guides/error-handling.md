@@ -7,7 +7,7 @@ types and handle them appropriately.
 
 ```
 OdooError
-├── OdooRpcError (code, data)
+├── OdooRpcError (code, raw)
 │   ├── OdooAuthError
 │   ├── OdooNetworkError
 │   │   └── OdooTimeoutError
@@ -19,8 +19,18 @@ OdooError
 
 ## RPC errors
 
-All RPC errors carry optional `code` and `data` fields from the Odoo JSON-RPC
-response.
+Use `str(error)` or `error.to_json()["message"]` for display. Both prefer
+`error.human_message`: the server's `data.message`, then `data.arguments`
+as a whole string or the first item of a list. If neither supplies nonblank
+text, `human_message` is `None` and the display uses the top-level message
+or `Unknown RPC error`.
+
+Display text replaces absolute POSIX, Windows drive and UNC paths with
+`<server-path>`. This includes `file://` URLs. Bare paths are matched as
+tokens, so paths with spaces may be only partly hidden unless quoted.
+Web URLs, relative paths and slashes within words stay readable.
+The optional `code` identifies the RPC error. Only `error.raw` exposes the
+original fault data, which can include a private `debug` traceback.
 
 ### OdooAuthError
 
@@ -113,7 +123,7 @@ try:
     await client.authenticate()
 except OdooAuthError as e:
     print(e.to_json())
-    # {"error": "AUTH_ERROR", "message": "Authentication failed", "details": ...}
+    # {"error": "AUTH_ERROR", "message": "Authentication failed", "human_message": None, ...}
 ```
 
 ## RPC error classification

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime
 from typing import TYPE_CHECKING, ClassVar
+from unittest.mock import patch
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -55,6 +56,33 @@ class WritePartner(OdooBaseModel):
     comment: str | None = None
     state: str | None = Field(default=None, json_schema_extra={"odoo_readonly": True})
     line_ids: list[int] = Field(default_factory=list, json_schema_extra={"odoo_x2many": True})
+
+
+@pytest.mark.parametrize(
+    ("method", "args"),
+    [
+        ("create", ("x",)),
+        ("write", ("x", 1)),
+        ("write", ("x",)),
+        ("write", ("x", None, {})),
+        ("create", (WritePartner,)),
+        ("write", (WritePartner,)),
+    ],
+)
+async def test_invalid_write_dispatch_skips_rpc(auth_client: OdooClient, method: str, args: tuple[object, ...]) -> None:
+    with patch.object(auth_client, "call") as rpc:
+        with pytest.raises(OdooValidationError):
+            await getattr(auth_client, method)(*args)
+        rpc.assert_not_called()
+
+
+async def test_explicit_empty_write_arguments(auth_client: OdooClient) -> None:
+    with patch.object(auth_client, "call", return_value=1) as rpc:
+        assert await auth_client.create("x", {}) == 1
+        rpc.assert_awaited_once_with("x", "create", [{}], {})
+    with patch.object(auth_client, "call", return_value=True) as rpc:
+        assert await auth_client.write("x", [], {})
+        rpc.assert_awaited_once_with("x", "write", [[], {}], {})
 
 
 class WriteDates(OdooBaseModel):

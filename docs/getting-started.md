@@ -59,6 +59,10 @@ await client.authenticate()
 
 ## CRUD operations
 
+With a model name, `read` requires IDs, `create` requires values, and `write`
+requires both. Omitting them raises `OdooValidationError` before any RPC.
+An empty ID list or an empty values dictionary still counts as supplied.
+
 ### search_read
 
 Fetch records matching a domain with specific fields:
