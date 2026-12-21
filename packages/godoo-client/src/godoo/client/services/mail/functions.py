@@ -46,7 +46,10 @@ async def post_internal_note(
     body: str,
     options: PostMessageOptions | None = None,
 ) -> int:
-    """Post an internal note (not visible to portal users)."""
+    """Post an internal note hidden from portal users on Odoo 18.
+
+    See atlas:mail/chatter-note-vs-message.
+    """
     opts = options or PostMessageOptions()
     html_body = ensure_html_body(body)
     kwargs: dict[str, Any] = {
@@ -54,8 +57,10 @@ async def post_internal_note(
         "message_type": "comment",
         "subtype_xmlid": "mail.mt_note",
         "is_internal": True,
+        # atlas: mail/chatter-html-body
         "body_is_html": True,
         "partner_ids": opts.partner_ids,
+        # atlas: mail/chatter-attachments
         "attachment_ids": opts.attachment_ids,
     }
     result = await client.call(model, "message_post", [res_id], kwargs)
@@ -69,7 +74,10 @@ async def post_open_message(
     body: str,
     options: PostMessageOptions | None = None,
 ) -> int:
-    """Post an open message (visible to portal / followers)."""
+    """Post a comment that portal users with access may see on Odoo 18.
+
+    See atlas:mail/chatter-note-vs-message.
+    """
     opts = options or PostMessageOptions()
     html_body = ensure_html_body(body)
     kwargs: dict[str, Any] = {
@@ -77,8 +85,10 @@ async def post_open_message(
         "message_type": "comment",
         "subtype_xmlid": "mail.mt_comment",
         "is_internal": False,
+        # atlas: mail/chatter-html-body
         "body_is_html": True,
         "partner_ids": opts.partner_ids,
+        # atlas: mail/chatter-attachments
         "attachment_ids": opts.attachment_ids,
     }
     result = await client.call(model, "message_post", [res_id], kwargs)

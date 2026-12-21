@@ -556,13 +556,17 @@ class OdooClient:
 
         Basic includes type, relation, required, readonly and selection where available.
         Full adds string and help. Invalid options raise OdooValidationError.
+        See atlas:base/introspect-fields-get.
         """
         if isinstance(depth, bool) or not isinstance(depth, int) or not 0 <= depth <= 2:
             raise OdooValidationError("Expected integer depth from 0 to 2")
         return {"model": model, "fields": await _documents.Document(self, detail).schema(model, depth)}
 
     async def fields_get(self, model: str, attributes: list[str] | None = None) -> dict[str, Any]:
-        """Return field metadata dict keyed by field name (Odoo's native fields_get shape)."""
+        """Return field metadata keyed by technical name.
+
+        See atlas:base/introspect-fields-get.
+        """
         kw: dict[str, Any] = {}
         if attributes is not None:
             kw["attributes"] = attributes
@@ -612,6 +616,7 @@ class OdooClient:
         raw = records[0].get(field)
         if raw is False or raw is None:
             return b""
+        # atlas: base/field-types-taxonomy
         try:
             return base64.b64decode(raw)
         except (ValueError, TypeError) as exc:

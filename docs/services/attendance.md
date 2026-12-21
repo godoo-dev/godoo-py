@@ -5,6 +5,8 @@ Odoo's `hr.attendance` model.
 
 ## Employee resolution
 
+<!-- atlas: modules/attendance-employee-auto-resolved-from-user -->
+
 All methods accept an optional `employee_id`.  When omitted, the service
 resolves the employee linked to the authenticated user via `hr.employee`.  This
 means the most common case (clocking yourself in) requires no extra arguments.
@@ -12,6 +14,10 @@ means the most common case (clocking yourself in) requires no extra arguments.
 ## Methods
 
 ### clock_in
+
+<!-- atlas: modules/attendance-datetimes-utc -->
+
+The `check_in` and `check_out` timestamps use UTC.
 
 ```python
 record = await client.attendance.clock_in()
@@ -56,6 +62,9 @@ for r in records:
 ```
 
 ## Validation
+
+<!-- atlas: modules/attendance-one-open-per-employee -->
+<!-- atlas: modules/attendance-clock-in-out-lifecycle -->
 
 - **Clock in twice** -- raises an error if the employee already has an open
   attendance (no `check_out`).

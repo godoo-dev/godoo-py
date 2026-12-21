@@ -12,8 +12,12 @@ models (sale.order, account.move, helpdesk.ticket, etc.) already do.
 
 ### post_internal_note
 
-Post a staff-only internal note.  Uses subtype `mail.mt_note`, so followers are
-**not** notified by email.
+<!-- atlas: mail/chatter-note-vs-message -->
+<!-- atlas: mail/chatter-follower-notifications -->
+
+Post a note with `mail.mt_note` and `is_internal=True`. On Odoo 18, this
+keeps the note out of the portal view. Internal followers subscribed to
+notes may still receive a notification.
 
 ```python
 msg_id = await client.mail.post_internal_note(
@@ -25,7 +29,11 @@ msg_id = await client.mail.post_internal_note(
 
 ### post_open_message
 
-Post a public message that triggers follower notifications:
+<!-- atlas: mail/chatter-note-vs-message -->
+<!-- atlas: mail/chatter-follower-notifications -->
+
+Post a comment with `mail.mt_comment`. Portal users may see it if they have
+access to the record and message. Follower notifications depend on subscriptions.
 
 ```python
 from godoo.client.services.mail.types import PostMessageOptions
@@ -40,15 +48,23 @@ msg_id = await client.mail.post_open_message(
 
 ## HTML body handling
 
+<!-- atlas: mail/chatter-html-body -->
+
 - **Plain text** is automatically wrapped in `<p>` tags before sending.
 - **HTML strings** (already containing tags) are sent as-is.
 - An **empty body** raises `OdooValidationError`.
 
+Both methods send `body_is_html=True`. Odoo 18 can still sanitize employee
+markup or escape HTML posted by a portal user.
+
 ## PostMessageOptions
+
+<!-- atlas: mail/chatter-attachments -->
+<!-- atlas: mail/chatter-follower-notifications -->
 
 | Field | Type | Description |
 |---|---|---|
-| `partner_ids` | `list[int]` | Additional partners to notify (beyond followers) |
+| `partner_ids` | `list[int]` | Partners to address directly |
 | `attachment_ids` | `list[int]` | IDs of `ir.attachment` records to attach |
 
 ## Odoo 19 compatibility

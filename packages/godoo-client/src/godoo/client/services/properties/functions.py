@@ -137,7 +137,10 @@ async def patch(
 
 
 def properties_to_write_format(props_list: list[dict[str, Any]]) -> dict[str, Any]:
-    """Convert inline property reads to value-only writes, stripping relational display names."""
+    """Convert inline property reads to value-only writes, stripping relational display names.
+
+    See atlas:base/properties-safe-update-helpers.
+    """
     return legacy_values(props_list)
 
 

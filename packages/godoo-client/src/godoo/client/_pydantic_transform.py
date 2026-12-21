@@ -122,6 +122,8 @@ def _looks_iso_datetime(value: str) -> bool:
 class OdooBaseModel(BaseModel):
     """Base for all generated Odoo typed models. Applies wire transforms.
 
+    See atlas:base/field-types-many2one-asymmetry and atlas:base/field-types-taxonomy.
+
     Wire-transform contract:
     - Fields annotated `bool` or `bool | None` preserve `False` on the wire (D-02).
       Boolean fields MUST be emitted as bare `bool` or `bool | None` to opt out of
@@ -243,7 +245,8 @@ def _wire_value(value: Any, annotation: Any) -> Any:
         # D-02: preserve False for bool-annotated fields (bare bool AND bool | None)
         return False if _annotation_is(annotation, bool) else None
 
-    # m2o tuple [id, "Name"] or [id, False] → Ref(id, name)
+    # atlas: base/field-types-many2one-asymmetry
+    # Convert the ID and display name to a Ref.
     if _is_m2o_pair(value) and _annotation_mentions_ref(annotation):
         return Ref(
             id=value[0],

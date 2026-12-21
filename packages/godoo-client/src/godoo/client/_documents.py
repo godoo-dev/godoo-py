@@ -61,6 +61,7 @@ class Document:
         return result
 
     # atlas: base/web-document-read-save
+    # atlas: base/relations-rpc-commands
     async def command(self, command: Any, model: str | None) -> list[Any]:
         match command:
             case {"op": "create", "values": dict(values)} if len(command) == 2:

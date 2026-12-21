@@ -26,6 +26,9 @@ model synthesis cannot provide that same static return type.
 
 ## Read and relation boundaries
 
+<!-- atlas: base/field-types-many2one-asymmetry -->
+<!-- atlas: base/field-types-taxonomy -->
+
 `client.read(ModelClass, ids)` and `client.search_read(ModelClass, domain)` dispatch
 to typed models. A string model name keeps the raw dictionary path. Partial typed
 reads derive a partial shape. Wire `False`, date/datetime strings and many2one pairs
@@ -43,12 +46,18 @@ nesting, cycle handling and nested-child writes are outside the present interfac
 Pass a class to typed reads and an instance to typed writes. Swapping them
 raises `OdooValidationError` before the client sends a request.
 
+<!-- atlas: base/field-types-many2one-asymmetry -->
+<!-- atlas: base/field-types-taxonomy -->
+
 `client.create(instance)` returns a new ID; `client.write(instance)` serializes
 explicitly set writable fields. Relation refs become remote IDs, `None` becomes
 Odoo `False`, and dates/datetimes become wire strings. Readonly/computed fields are
 excluded. Typed create and write raise `OdooValidationError` before RPC for explicit
 x2many updates, including `model_copy(update={"line_ids": []})`. A scalar-only
 copy of a read record still omits inherited x2many fields from the payload.
+
+<!-- atlas: base/relations-rpc-commands -->
+
 Use the raw client API and Odoo command tuples when you
 need explicit x2many operations. Do not assume a copied Pydantic object is a
 complete desired-state resource or that defaults are preserved on create.
