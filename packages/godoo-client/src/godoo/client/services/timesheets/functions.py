@@ -64,6 +64,7 @@ async def stop_timer(
     create_date_str = rec.get("create_date", "")
     if not create_date_str:
         raise OdooValidationError("Timesheet has no create_date")
+    # atlas: base/field-types-taxonomy
     create_dt = datetime.strptime(create_date_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
     now = datetime.now(UTC)
     elapsed_hours = max((now - create_dt).total_seconds() / 3600, 0.01)

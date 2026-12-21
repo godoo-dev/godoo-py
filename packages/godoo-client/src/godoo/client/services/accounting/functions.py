@@ -25,7 +25,8 @@ if TYPE_CHECKING:
 def _m2o_id(value: Any) -> int | None:
     """Extract the integer ID from a many2one field value.
 
-    Odoo returns many2one as ``[id, name]`` or ``False``.
+    Read the ID from the first item of the pair. An unset relation arrives
+    as ``False``. See atlas:base/field-types-many2one-asymmetry.
     """
     if isinstance(value, list) and len(value) >= 1:
         return int(value[0])
@@ -47,7 +48,7 @@ def _m2o_name(value: Any) -> str:
 
 
 async def discover_cash_accounts(client: OdooClient) -> list[CashAccount]:
-    """Find all cash/bank journal accounts."""
+    """Find cash and bank journals. See atlas:modules/accounting-cash-account-discovery-via-journals."""
     journals = await client.search_read(
         "account.journal",
         [("type", "in", ["cash", "bank"])],
@@ -91,6 +92,7 @@ async def trace_reconciliation(
     full_rec_id = _m2o_id(full_rec)
     if full_rec_id is None:
         return ReconciliationTrace(full_reconcile_id=None)
+    # atlas: modules/accounting-days-to-pay-via-full-reconcile
     # Fetch all lines with the same full_reconcile_id
     rec_lines = await client.search_read(
         "account.move.line",
@@ -206,6 +208,7 @@ async def calculate_days_to_pay(
     if not inv_date_str:
         return DaysToPayResult(move_id=move_id, invoice_date="", payment_date=None, days_to_pay=None)
 
+    # atlas: modules/accounting-days-to-pay-via-full-reconcile
     # Find reconciled payment lines
     move_lines = await client.search_read(
         "account.move.line",
@@ -269,6 +272,7 @@ async def get_cash_balance(
         "account.move.line",
         [
             ("journal_id", "=", journal_id),
+            # atlas: modules/accounting-filter-posted-state
             ("parent_state", "=", "posted"),
         ],
         fields=["debit", "credit"],
@@ -284,6 +288,7 @@ async def get_posted_move_lines(
     order: str | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch posted journal items with an extra filter."""
+    # atlas: modules/accounting-filter-posted-state
     base_domain: list[Any] = [("parent_state", "=", "posted")]
     if domain:
         base_domain.extend(domain)

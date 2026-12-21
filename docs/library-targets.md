@@ -64,6 +64,8 @@ schemas are not required; aliases do not imply statically inferred property type
 
 ## Chatter and declarative state
 
+<!-- atlas: mail/chatter-html-body -->
+
 The Python mail body-format extension `body_is_html` defaults to true for existing
 HTML callers; explicit false requests Odoo's native literal-text escaping. As of
 27 October 2026 this is an uncommitted local contribution, not part of the committed

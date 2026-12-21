@@ -7,8 +7,11 @@ Access via `client.accounting`.  Provides utilities for working with
 
 ### discover_cash_accounts
 
-Finds cash and bank accounts by looking at journals with type `bank` or `cash`,
-**not** by account code prefix.  This is more reliable across localisations:
+<!-- atlas: modules/accounting-cash-account-discovery-via-journals -->
+
+The helper selects journals of type `bank` or `cash` because account codes
+vary by localisation. The returned IDs identify journals. To find the ledger
+account for a journal, read its `default_account_id`.
 
 ```python
 accounts = await client.accounting.discover_cash_accounts()
@@ -21,7 +24,7 @@ Returns a list of `CashAccount` dataclasses with `id`, `name`, `code`, and
 
 ### get_cash_account_ids
 
-Convenience wrapper that returns just the account IDs:
+Return just the journal IDs from `discover_cash_accounts`.
 
 ```python
 ids = await client.accounting.get_cash_account_ids()
@@ -30,6 +33,8 @@ ids = await client.accounting.get_cash_account_ids()
 ## Reconciliation
 
 ### trace_reconciliation
+
+<!-- atlas: modules/accounting-days-to-pay-via-full-reconcile -->
 
 Follow the `full_reconcile_id` link across move lines to trace how a payment
 was reconciled with invoices:
@@ -70,6 +75,8 @@ if await client.accounting.is_closing_entry(move_id=999):
 
 ### calculate_days_to_pay
 
+<!-- atlas: modules/accounting-days-to-pay-via-full-reconcile -->
+
 Calculate the number of days between invoice date and payment date by tracing
 the reconciliation chain:
 
@@ -88,6 +95,8 @@ and `days_to_pay`.
 
 ### get_cash_balance
 
+<!-- atlas: modules/accounting-filter-posted-state -->
+
 Sum posted balances for a journal up to the current date:
 
 ```python
@@ -98,6 +107,8 @@ print(f"Cash balance: {balance:.2f}")
 ## Move lines
 
 ### get_posted_move_lines
+
+<!-- atlas: modules/accounting-filter-posted-state -->
 
 Convenience wrapper that adds `parent_state=posted` to any domain you provide:
 

@@ -79,7 +79,9 @@ partners = await client.search_read(
 
 ### search
 
-Return only IDs:
+<!-- atlas: base/domains-relational-traversal -->
+
+Return only IDs. The domain follows `country_id` to filter by country code.
 
 ```python
 ids = await client.search("res.partner", [("country_id.code", "=", "ES")])
@@ -167,6 +169,8 @@ safety level, including raw calls to `web_read` and `web_search_read`.
 Each save sends one `web_save` (WRITE), including any nested deletes.
 If a line fails, Odoo rolls back the document. Save returns a list of records.
 
+<!-- atlas: base/relations-rpc-commands -->
+
 For One2many and Many2many edits, supply a dictionary containing only
 `$commands`. Operations run in list order. IDs are positive integers.
 
@@ -183,6 +187,8 @@ For One2many and Many2many edits, supply a dictionary containing only
 Each operation uses the `op` key. A `values` dictionary can contain further
 relation edits. Malformed commands raise `OdooValidationError`. Other values,
 including native command lists, pass through without interpretation.
+
+<!-- atlas: base/introspect-fields-get -->
 
 `await client.document_schema("res.partner", depth=1, detail="full")` returns
 `model` and `fields` from the current user's `fields_get`. Basic detail includes

@@ -82,6 +82,10 @@ entries = await client.timesheets.list_timesheets(
 
 ## Employee resolution
 
-Like the attendance service, `start_timer`, `get_running_timers`, and `log_time`
-accept an optional `employee_id`.  When omitted, the employee linked to the
-authenticated user is resolved automatically.
+<!-- atlas: modules/timesheets-employee-auto-resolved-from-user -->
+
+Odoo can use the current company to choose a default employee when creating
+a timesheet. The Python service resolves the employee itself. If you omit
+`employee_id`, `start_timer`, `get_running_timers` and `log_time` use the
+attendance service’s lookup by user. Pass an explicit ID if your user has
+several employee records.

@@ -29,6 +29,7 @@ async def resolve_employee_id(
     session = client.get_session()
     if session is None:
         raise OdooValidationError("Not authenticated — cannot resolve employee")
+    # atlas: modules/attendance-employee-auto-resolved-from-user
     ids = await client.search(_EMPLOYEE_MODEL, [("user_id", "=", session.uid)], limit=1)
     if not ids:
         raise OdooValidationError(f"No hr.employee found for uid {session.uid}")
@@ -53,6 +54,7 @@ async def get_status(
     rec = records[0]
     return AttendanceStatus(
         employee_id=eid,
+        # atlas: modules/attendance-clock-in-out-lifecycle
         is_clocked_in=not rec.get("check_out"),
         last_attendance_id=rec["id"],
         last_check_in=rec["check_in"],
@@ -63,9 +65,13 @@ async def clock_in(
     client: OdooClient,
     employee_id: int | None = None,
 ) -> AttendanceRecord:
-    """Clock in — create a new attendance record.  Raises if already clocked in."""
+    """Clock in — create a new attendance record. Raises if already clocked in.
+
+    See atlas:modules/attendance-clock-in-out-lifecycle and atlas:modules/attendance-datetimes-utc.
+    """
     eid = await resolve_employee_id(client, employee_id)
     status = await get_status(client, eid)
+    # atlas: modules/attendance-one-open-per-employee
     if status.is_clocked_in:
         raise OdooValidationError("Employee is already clocked in")
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
@@ -77,7 +83,10 @@ async def clock_out(
     client: OdooClient,
     employee_id: int | None = None,
 ) -> AttendanceRecord:
-    """Clock out — set check_out on the current open attendance."""
+    """Clock out — set check_out on the current open attendance.
+
+    See atlas:modules/attendance-clock-in-out-lifecycle and atlas:modules/attendance-datetimes-utc.
+    """
     eid = await resolve_employee_id(client, employee_id)
     status = await get_status(client, eid)
     if not status.is_clocked_in or status.last_attendance_id is None:

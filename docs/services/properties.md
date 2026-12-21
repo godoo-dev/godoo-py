@@ -173,7 +173,10 @@ not accepted.
 | selection | option ID or `None` | option ID, mapped alias, or `None` | `None` |
 | tags | list of option IDs | option ID/alias list or `None` | `[]` |
 
-Relational display pairs from reads are reduced to IDs before dictionary writes.
+<!-- atlas: base/properties-safe-update-helpers -->
+
+Property reads include metadata. The client builds a value dictionary for
+writes and reduces relational display pairs to IDs.
 Booleans are rejected as integer IDs. Separators remain inspectable definitions
 but are not writable values. Unknown kinds and malformed values, including
 malformed untouched values in a merged write, fail before dispatch.

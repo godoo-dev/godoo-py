@@ -7,6 +7,8 @@ queries against `ir.module.module`.
 
 ### install_module
 
+<!-- atlas: base/modules-install-lifecycle -->
+
 Install a module by technical name.  If already installed, the call is a no-op:
 
 ```python
@@ -85,11 +87,12 @@ Unclassified errors and the final failure propagate.
 
 ## Module states
 
-Odoo modules flow through these states:
+<!-- atlas: base/modules-list-installed -->
+
+Common module states include the following:
 
 ```
-uninstalled → installed → to upgrade → installed
-                        → to remove  → uninstalled
+uninstalled, to install, installed, to upgrade, to remove
 ```
 
 The `install_module` method skips the call entirely if the module is already in
