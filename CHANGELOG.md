@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.6.0 (2026-12-21)
+
+### Features
+
+- **introspection**: Read version 2 field audience manifests for email templates, reports,
+  tracked fields and public attachments while preserving support for version 1 task snapshots.
+  ([`e8a3905`](https://github.com/godoo-dev/godoo-py/commit/e8a390569cd0aa1321ae96536df5b25e536dfa6d))
+
 ## v0.5.0 (2026-12-20)
 
 ### Bug Fixes
