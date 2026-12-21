@@ -31,7 +31,7 @@ async def main():
 
 ## Field audience
 
-Read the private version 1 manifest produced by `odoo-introspect
+Read the private version 1 or 2 manifest produced by `odoo-introspect
 audience-manifest` from TypeScript introspection.
 
 ```python
@@ -46,5 +46,10 @@ for entry in audience.evidence:
 ```
 
 The lookup returns potential exposure, no known exposure within the scan's
-coverage, or an uncovered model. The scan covers curated expressions in Odoo 18
-task token pages. Compare artifacts with `manifest.is_stale(current_manifest)`.
+coverage, or an uncovered model. Version 1 has one task token page coverage
+object. Version 2 returns a tuple of surfaces for Odoo 18 and 19. These can include task token
+pages, mail templates, QWeb reports, tracked changes and anonymous attachment
+downloads. For public downloads, `entry.when` is `{"public": True}`. The reader
+does not check the record or identify recipients. Upgrade readers before
+switching the scanner to version 2. Compare artifacts with
+`manifest.is_stale(current_manifest)`.

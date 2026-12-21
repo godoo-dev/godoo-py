@@ -168,7 +168,7 @@ def _check_field_audience() -> None:
     assert control.status == "no-known-exposure" and control.coverage == description.coverage
     assert manifest.get_field_audience("res.partner", "name").status == "not-covered"
     assert manifest.is_stale(manifest.model_copy(update={"fingerprint": "b" * 64}))
-    data["schemaVersion"] = 2
+    data["schemaVersion"] = 3
     try:
         AudienceManifest.model_validate_json(json.dumps(data))
     except ValidationError:
