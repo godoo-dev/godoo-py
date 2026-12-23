@@ -28,6 +28,16 @@ class TestCRUDIntegration:
         finally:
             await client.unlink("res.partner", partner_id)
 
+    async def test_method_returning_none(self, client: OdooClient) -> None:
+        model = "res.partner.category"
+        tag_id = await client.create(model, {"name": "Godoo Python archive tag"})
+        try:
+            assert await client.call(model, "action_archive", [[tag_id]], {}) is None
+            rows = await client.read(model, tag_id, ["active"])
+            assert rows[0]["active"] is False
+        finally:
+            await client.unlink(model, tag_id)
+
     async def test_search_partners(self, client: OdooClient) -> None:
         ids = await client.search("res.partner", limit=5)
         assert isinstance(ids, list)

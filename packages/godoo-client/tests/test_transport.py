@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 import respx
@@ -128,6 +130,42 @@ async def test_call_after_auth(transport):
     await transport.authenticate("admin", "admin")
     result = await transport.call("res.partner", "search_read", [[]], {})
     assert result == [{"id": 1, "name": "Test"}]
+
+
+@respx.mock
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"jsonrpc": "2.0", "id": 1}, None),
+        (_jsonrpc_result(None), None),
+        (_jsonrpc_result(False), False),
+    ],
+)
+async def test_empty_results(transport, body, expected):
+    route = respx.post(f"{BASE_URL}/jsonrpc").mock(return_value=httpx.Response(200, json=body))
+    assert await transport.call_rpc("object.execute_kw", {}) is expected
+    assert route.call_count == 1
+
+
+@respx.mock
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "error"),
+    [
+        ({}, KeyError),
+        ({"jsonrpc": "2.0"}, KeyError),
+        ({"jsonrpc": "2.0", "id": 99}, KeyError),
+        ({"jsonrpc": "1.0", "id": 1}, KeyError),
+        ([], TypeError),
+        (None, TypeError),
+    ],
+)
+async def test_malformed_envelope_without_result_raises(transport, body, error):
+    # json=None would send an empty body instead of a JSON null.
+    respx.post(f"{BASE_URL}/jsonrpc").mock(return_value=httpx.Response(200, text=json.dumps(body)))
+    with pytest.raises(error):
+        await transport.call_rpc("object.execute_kw", {})
 
 
 @respx.mock

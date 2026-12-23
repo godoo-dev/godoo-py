@@ -98,6 +98,15 @@ class JsonRpcTransport:
         if "error" in data:
             raise self._categorize_error(data["error"])
 
+        # Odoo omits "result" when the called method returns None.
+        if (
+            isinstance(data, dict)
+            and "result" not in data
+            and data.get("jsonrpc") == "2.0"
+            and data.get("id") == payload["id"]
+        ):
+            return None
+
         return data["result"]
 
     async def call(
