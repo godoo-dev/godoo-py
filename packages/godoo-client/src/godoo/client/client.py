@@ -332,9 +332,11 @@ class OdooClient:
             results = await self.read(target_cls, target_ids)
             for record in results:
                 fetched[(target_cls, record.id)] = record
-        # Stitch back in input order. Odoo silently drops ids the user cannot access
-        # (ACL) or that were deleted between snapshot and resolve, so a requested id may
-        # be absent from `fetched` — surface that as a typed error, not a bare KeyError (CR-01).
+        # Stitch back in input order. Odoo 18 leaves out ids deleted between snapshot and
+        # resolve, so a requested id may be absent from `fetched` — surface that as a typed
+        # error, not a bare KeyError (CR-01). An existing id hidden by a record rule does
+        # not reach this point on Odoo 18: the read() above raises OdooAccessError instead.
+        # atlas: base/read-deleted-and-rule-hidden-ids
         ordered: list[Any] = []
         for r in refs:
             assert r._target_cls is not None  # narrowed by the __odoo_model__ guard above
@@ -607,8 +609,11 @@ class OdooClient:
     async def read_binary(self, model: str, record_id: int, field: str) -> bytes:
         """Fetch a binary field and return decoded bytes.
 
-        Returns b"" when the field is unset (Odoo returns False for empty binary fields).
-        Raises OdooMissingError when the record does not exist.
+        Returns b"" when the field is unset (Odoo 18 returns False for empty binary fields).
+        Raises OdooMissingError when the record does not exist, and OdooAccessError when a
+        record rule hides it.
+
+        See atlas:base/field-types-binary-empty-false and atlas:base/read-deleted-and-rule-hidden-ids.
         """
         records = await self.read(model, record_id, fields=[field])
         if not records:

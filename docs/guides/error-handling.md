@@ -72,6 +72,11 @@ except OdooAccessError:
     print("Insufficient permissions")
 ```
 
+On Odoo 18, one record hidden by a record rule fails the whole `read`, even when
+the other IDs are readable. `search` returns only the IDs the user may see.
+
+<!-- atlas: base/read-deleted-and-rule-hidden-ids -->
+
 ### OdooMissingError
 
 The requested record does not exist:
@@ -80,10 +85,17 @@ The requested record does not exist:
 from godoo.client import OdooMissingError
 
 try:
-    await client.read("res.partner", [999999])
+    await client.write("res.partner", 999999, {"name": "Acme"})
 except OdooMissingError:
     print("Record not found")
 ```
+
+`read` with IDs does not raise this error for a deleted record. Odoo 18 leaves the
+record out of the result, so the list can be shorter than the IDs you passed.
+Resolving a `Ref` and `read_binary` do raise `OdooMissingError` when the record is
+not returned.
+
+<!-- atlas: base/read-deleted-and-rule-hidden-ids -->
 
 ### OdooNetworkError / OdooTimeoutError
 
@@ -132,7 +144,10 @@ When Odoo returns an error, godoo classifies it in two steps:
 
 1. **Check `exception_type`** in the response -- maps directly to `ValidationError`,
    `AccessError`, `MissingError`, etc.
-2. **Fall back to `data.name`** -- older Odoo versions use this field instead
+2. **Fall back to `data.name`** -- Odoo 18 puts the exception class here, for example
+   `odoo.exceptions.AccessError`
+
+<!-- atlas: base/errors-rpc-standard-exception-context -->
 
 This two-step approach classifies structured faults; runtime compatibility requires version-specific proof.
 

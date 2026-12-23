@@ -200,7 +200,7 @@ async def test_read_empty_list_returns_empty(auth_client: OdooClient) -> None:
 @pytest.mark.asyncio
 async def test_read_single_ref_missing_record_raises(auth_client: OdooClient) -> None:
     """read(Ref[T]) raises OdooMissingError when Odoo returns no record for the id
-    (deleted or ACL-restricted between snapshot and resolve) (CR-01)."""
+    (deleted between snapshot and resolve) (CR-01)."""
     respx.post(f"{BASE_URL}/jsonrpc").mock(return_value=httpx.Response(200, json=_jsonrpc_result([])))
     ref: Ref[TinyPartner] = Ref(id=42, name="Acme", _target_cls=TinyPartner)
     with pytest.raises(OdooMissingError, match="could not be resolved"):
@@ -212,7 +212,7 @@ async def test_read_single_ref_missing_record_raises(auth_client: OdooClient) ->
 async def test_read_list_partial_resolution_raises(auth_client: OdooClient) -> None:
     """read(list[Ref[T]]) raises OdooMissingError when Odoo returns fewer records than
     requested — a partial result must not stitch a bare KeyError (CR-01)."""
-    # Two ids requested, only one returned (id=2 dropped by Odoo).
+    # Two ids requested, only one returned (id=2 was deleted, so Odoo leaves it out).
     respx.post(f"{BASE_URL}/jsonrpc").mock(
         return_value=httpx.Response(200, json=_jsonrpc_result([{"id": 1, "name": "A"}]))
     )

@@ -161,6 +161,8 @@ For an explicitly written empty char on `project.task`, the client returns
 returns the empty string. Tags and many2many use whole-list replacement; Odoo relation-command arrays are
 not accepted.
 
+<!-- atlas: base/properties-empty-char-reads-false -->
+
 | Odoo kind | Read value | Patch value | Read after clearing |
 | --- | --- | --- | --- |
 | boolean | `bool` or `None` | `bool` or `None` | `False` if returned, `None` if omitted |
@@ -195,14 +197,17 @@ receipts = await property_binding.patch_each({
 
 Mutations refresh definitions by default; `refresh=False` opts out for bound
 patches. Batches validate every patch, requested record, parent membership and
-complete merged payload before any write. Missing or inaccessible records raise
-`OdooMissingError`; a moved record raises `PropertyScopeError`. Writes then use a
+complete merged payload before any write. Missing records raise `OdooMissingError`,
+records hidden by a record rule raise `OdooAccessError`, and a moved record raises
+`PropertyScopeError`. Writes then use a
 bounded worker pool (default four). Empty patches perform no write and produce no
 receipt. Receipts follow input order for records with nonempty patches:
 
 - `acknowledged`: a positive write response was received; this is not readback verification.
 - `failed`: a definite rejection was observed; inspect `receipt.error`.
 - `unknown`: dispatch may have occurred without a definitive response. Reconcile server state before retrying.
+
+<!-- atlas: base/read-deleted-and-rule-hidden-ids -->
 
 Single patches raise `PropertyWriteUnknownError` for uncertain outcomes. Batch
 cancellation raises `PropertyBatchCancelledError`, an `asyncio.CancelledError`

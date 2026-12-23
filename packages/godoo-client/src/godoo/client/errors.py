@@ -37,7 +37,8 @@ def _extract_human_message(data: dict[str, Any] | None) -> str | None:
 def _extract_model_name(data: dict[str, Any] | None) -> str | None:
     """Extract Odoo model technical name from fault context dict (e.g. 'res.partner').
 
-    Standard Odoo 17/18/19 exceptions have context={} — returns None in the common case.
+    Odoo 18 usually sends an empty context, and a record-rule access error may carry only a
+    company suggestion, so this returns None in the common case. See atlas:base/errors-rpc-standard-exception-context.
     """
     if not data:
         return None
