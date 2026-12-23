@@ -16,9 +16,9 @@ uv run pytest packages/ tests/ --import-mode=importlib -m "not integration"  # v
 
 ## Integration branch
 
-`main` is the sole long-lived integration and release branch. Collaborators
-start temporary feature branches from current `origin/main` and target `main`
-for review.
+`main` is the sole long-lived integration and release branch. Changes arrive
+on it as commits published from the development hub this project is developed
+from. A pull request opened here is closed automatically.
 Keep dirty or active checkouts on their existing branches until their work is
 preserved and their owners can move them safely.
 
