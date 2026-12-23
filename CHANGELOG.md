@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.6.1 (2026-12-23)
+
+### Bug Fixes
+
+- **testcontainers**: Start the disposable Postgres with `fsync`, `synchronous_commit` and
+  `full_page_writes` off, and report it ready only once it accepts TCP connections.
+  `godoo-testcontainers` now requires `testcontainers` 4.14 or newer.
+  ([`a583dd4`](https://github.com/godoo-dev/godoo-py/commit/a583dd4b276c8fd19d50af5691968a747da189d3))
+
 ## v0.6.0 (2026-12-21)
 
 ### Features
