@@ -27,10 +27,13 @@ from godoo.testcontainers.snapshot import (
 
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.network import Network
-from testcontainers.core.waiting_utils import wait_for_logs
+from testcontainers.core.wait_strategies import ExecWaitStrategy
 from testcontainers.postgres import PostgresContainer
 
 logger = logging.getLogger("godoo.testcontainers")
+
+# The test database is disposable, so the server skips the disk flushes that make it durable.
+_POSTGRES_COMMAND = ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
 
 
 @dataclass
@@ -122,8 +125,6 @@ class OdooTestContainer:
             # Postgres: assign before start() so the cleanup below owns it on failure.
             pg, pg_user, pg_password = self._postgres_builder(seed_info, network, snapshot_cfg)
             await asyncio.to_thread(pg.start)
-            if seed_info:
-                await asyncio.to_thread(wait_for_logs, pg, "PostgreSQL init process complete; ready for start up.", 90)
 
             # TESTC-01: restore snapshot after postgres is up but BEFORE odoo starts.
             snapshot_hit = False
@@ -219,12 +220,16 @@ class OdooTestContainer:
     ) -> tuple[Any, str, str]:
         """Return the unstarted Postgres container and its credentials."""
         if seed_info:
+            # The server that runs while the image initialises the data directory
+            # listens only on the Unix socket, so only a TCP check means ready.
             seeded = (
                 DockerContainer(seed_info.seed_image)
                 .with_env("SEED_DB_NAME", self._database)
                 .with_exposed_ports(5432)
                 .with_network(network)
                 .with_network_aliases("db")
+                .with_command(_POSTGRES_COMMAND)
+                .waiting_for(ExecWaitStrategy(["pg_isready", "-h", "127.0.0.1"]).with_startup_timeout(90))
             )
             return seeded, "admin", "admin"
         pg_builder = (
@@ -236,6 +241,7 @@ class OdooTestContainer:
             )
             .with_network(network)
             .with_network_aliases("db")
+            .with_command(_POSTGRES_COMMAND)
         )
         if snapshot_cfg is not None and snapshot_cfg.enabled:
             pg_builder = pg_builder.with_volume_mapping(str(snapshot_cfg.cache_dir), "/snapshot-cache", "rw")

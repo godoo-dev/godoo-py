@@ -21,6 +21,9 @@ async def main():
     await started.cleanup()
 ```
 
+Postgres runs with `fsync`, `synchronous_commit` and `full_page_writes` off, as the
+database is disposable. It counts as ready once it accepts TCP connections.
+
 ## Links
 
 - [Documentation](https://www.marcfargas.com/~odoopy/)

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from godoo.testcontainers.container import OdooTestContainer
+from godoo.testcontainers.seed_resolver import SeedInfo
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -76,14 +79,11 @@ class TestOdooTestContainerNewParams:
 
 
 async def test_start_failure_cleans_created_containers() -> None:
-    from unittest.mock import AsyncMock, MagicMock, patch
-
-    import pytest
-
     network = MagicMock()
     pg = MagicMock()
     pg.with_network.return_value = pg
     pg.with_network_aliases.return_value = pg
+    pg.with_command.return_value = pg
     odoo = MagicMock()
     for name in ("with_env", "with_exposed_ports", "with_command", "with_network"):
         getattr(odoo, name).return_value = odoo
@@ -101,3 +101,24 @@ async def test_start_failure_cleans_created_containers() -> None:
     pg.stop.assert_called_once()
     odoo.stop.assert_called_once()
     network.remove.assert_called_once()
+
+
+@pytest.mark.parametrize("seeded", [False, True])
+def test_postgres_runs_without_durability_flushes(seeded: bool) -> None:
+    seed = SeedInfo(seed_image="seed:test", seed_modules=[]) if seeded else None
+    module = "godoo.testcontainers.container"
+    with (
+        patch(f"{module}.PostgresContainer") as cold,
+        patch(f"{module}.DockerContainer") as warm,
+        patch(f"{module}.ExecWaitStrategy") as tcp_wait,
+    ):
+        builder = cold if seeded is False else warm
+        pg = builder.return_value
+        for name in ("with_env", "with_exposed_ports", "with_network", "with_network_aliases", "with_command"):
+            getattr(pg, name).return_value = pg
+        OdooTestContainer(properties={})._postgres_builder(seed, MagicMock(), None)
+    command = " ".join(pg.with_command.call_args.args[0])
+    assert command == "postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
+    if seeded:
+        tcp_wait.assert_called_once_with(["pg_isready", "-h", "127.0.0.1"])
+        pg.waiting_for.assert_called_once_with(tcp_wait.return_value.with_startup_timeout.return_value)

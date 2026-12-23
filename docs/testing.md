@@ -71,6 +71,13 @@ This dramatically reduces test startup time -- from minutes to seconds.
 export ODOO_SEED_IMAGE=registry.example.com/odoo-seed:18
 ```
 
+## Postgres settings
+
+Postgres, seeded or not, runs with `fsync`, `synchronous_commit` and
+`full_page_writes` off: the database is disposable, and skipping the flushes
+keeps cold starts fast on slow disks. It counts as ready once it accepts TCP
+connections, after the image has finished initialising it.
+
 ## What you get back
 
 `container.start()` returns a `StartedOdooContainer` with:
