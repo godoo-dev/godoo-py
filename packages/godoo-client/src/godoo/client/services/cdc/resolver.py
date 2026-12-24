@@ -16,7 +16,10 @@ def resolve_values(
     Odoo stores old/new in type-specific columns:
     - integer: old_value_integer / new_value_integer
     - float/monetary: old_value_float / new_value_float
-    - char/text: old_value_char / new_value_char
+    - char: old_value_char / new_value_char
+    - text/html: old_value_text / new_value_text, or the char columns when those are empty
+    - selection: old_value_char / new_value_char, holding the display label.
+      Odoo does not store the key, so ``raw`` is the label too.
     - datetime: old_value_datetime / new_value_datetime
     - many2one: old_value_integer (id) + old_value_char (name)
     """
@@ -36,7 +39,15 @@ def resolve_values(
             TypedValue(raw=new_raw, display=str(new_raw)),
         )
 
-    if field_type in ("char", "text", "html", "selection"):
+    if field_type in ("text", "html"):
+        old_raw = row.get("old_value_text") or row.get("old_value_char", "")
+        new_raw = row.get("new_value_text") or row.get("new_value_char", "")
+        return (
+            TypedValue(raw=old_raw, display=str(old_raw or "")),
+            TypedValue(raw=new_raw, display=str(new_raw or "")),
+        )
+
+    if field_type in ("char", "selection"):
         old_raw = row.get("old_value_char", "")
         new_raw = row.get("new_value_char", "")
         return (

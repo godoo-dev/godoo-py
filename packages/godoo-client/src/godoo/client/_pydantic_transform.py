@@ -222,7 +222,7 @@ class OdooBaseModel(BaseModel):
 
 def _annotation_is_list(annotation: Any) -> bool:
     # Finding #1: list-origin check covers bare list[T] and Optional[list[T]] / Union types.
-    # This also handles x2many Odoo fields that return False for empty sets.
+    # Odoo reads an empty x2many field as []; mapping False to [] covers any other source of False.
     return get_origin(annotation) is list or any(get_origin(arg) is list for arg in get_args(annotation))
 
 

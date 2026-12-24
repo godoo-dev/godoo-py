@@ -16,7 +16,10 @@ class FieldMeta:
 
 @dataclass
 class TypedValue:
-    """A resolved value with its display representation."""
+    """A resolved value with its display representation.
+
+    For a selection field, ``raw`` is the display label: Odoo's tracking does not store the key.
+    """
 
     raw: Any = None
     display: str = ""
@@ -38,7 +41,11 @@ class TrackingEvent:
 
 @dataclass
 class CdcCheckResult:
-    """Result of checking whether a model supports change tracking."""
+    """Result of checking whether a model supports change tracking.
+
+    ``has_tracking`` needs both ``mail.thread`` and a tracked field, so it can be
+    false while ``tracked_fields`` is not empty.
+    """
 
     model: str
     has_tracking: bool

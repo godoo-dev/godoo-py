@@ -7,6 +7,9 @@ Access via `client.cdc`.  Reads Odoo's native field-change audit log stored in
 
 - The model must inherit `mail.thread`
 - Fields you want to track must have `tracking=True` in their definition
+- To read changes with `get_history` or `get_feed`, the connected user must be in
+  the Settings group (`base.group_system`). Odoo gives other users an access error
+  on `mail.tracking.value`
 
 ## Methods
 
@@ -21,6 +24,13 @@ print(result.tracked_fields)   # ["state", "partner_id", "amount_total", ...]
 ```
 
 Returns a `CdcCheckResult` with `model`, `has_tracking`, and `tracked_fields`.
+
+`has_tracking` is true only when the model inherits `mail.thread` and has tracked
+fields. `tracked_fields` lists the tracked fields either way. For example,
+`account.move.line` has tracked fields but does not inherit `mail.thread`, so
+`has_tracking` is `False` and `tracked_fields` is not empty.
+
+`check` does not test whether the connected user can read the changes.
 
 ### get_history
 
@@ -47,7 +57,7 @@ Async iterator over **all** changes for a model, paginated automatically:
 ```python
 from godoo.client.services.cdc.types import GetFeedOptions
 
-feed = await client.cdc.get_feed(
+feed = client.cdc.get_feed(
     GetFeedOptions(model="sale.order", batch_size=200)
 )
 async for event in feed:
@@ -63,7 +73,7 @@ duplicated.
 Set `since_id` to resume from a previous position:
 
 ```python
-feed = await client.cdc.get_feed(
+feed = client.cdc.get_feed(
     GetFeedOptions(model="sale.order", since_id=last_seen_id)
 )
 ```
@@ -71,7 +81,8 @@ feed = await client.cdc.get_feed(
 ## Field cache
 
 Field metadata (`ir.model.fields`) is cached across pages within a single feed
-iteration to minimise RPC calls.
+iteration to minimise RPC calls. If a field was deleted, its events keep the name
+and label that Odoo saved when it was deleted.
 
 ## Types
 
@@ -94,6 +105,14 @@ iteration to minimise RPC calls.
 |---|---|---|
 | `raw` | `Any` | Raw value from Odoo |
 | `display` | `str` | Human-readable display string |
+
+What `raw` holds depends on the field type:
+
+- **Selection:** the label, such as `"Opportunity"`, not the key `"opportunity"`.
+  Odoo's tracking does not store the key, so do not compare `raw` with selection keys
+- **Many2one:** the record ID; `display` is the record's name at the time of the change
+- **Text:** the full text
+- **Many2many:** the display names, without IDs
 
 ### GetFeedOptions
 

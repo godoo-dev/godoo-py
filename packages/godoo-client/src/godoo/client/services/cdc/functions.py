@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
-from godoo.client.services.cdc.field_cache import ensure_fields_cached
 from godoo.client.services.cdc.resolver import resolve_values
 from godoo.client.services.cdc.types import (
     CdcCheckResult,
@@ -20,8 +19,8 @@ if TYPE_CHECKING:
 
 _TRACKING_FIELDS = [
     "id",
-    "field",
-    "field_desc",
+    "field_id",
+    "field_info",
     "old_value_integer",
     "new_value_integer",
     "old_value_float",
@@ -37,11 +36,80 @@ _TRACKING_FIELDS = [
 ]
 
 
+class _TrackedField(NamedTuple):
+    name: str
+    description: str
+    field_type: str
+
+
+_UNKNOWN_FIELD = _TrackedField("", "", "char")
+
+
+def _many2one_id(value: Any) -> int | None:
+    raw = value[0] if isinstance(value, list) and value else value
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) else None
+
+
+def _field_names_domain(field_names: list[str]) -> list[Any]:
+    # A deleted field has no field_id, so its name can only be matched after reading field_info.
+    return ["|", ("field_id.name", "in", field_names), ("field_id", "=", False)]
+
+
+async def _load_fields(client: OdooClient, rows: list[dict[str, Any]], known: dict[int, _TrackedField]) -> None:
+    """Add the fields that ``rows`` refer to and ``known`` lacks."""
+    ids = {fid for row in rows if (fid := _many2one_id(row.get("field_id"))) is not None}
+    missing = sorted(ids - known.keys())
+    if not missing:
+        return
+    records = await client.search_read(
+        "ir.model.fields",
+        [("id", "in", missing)],
+        fields=["name", "field_description", "ttype"],
+    )
+    for rec in records:
+        known[rec["id"]] = _TrackedField(rec["name"], rec["field_description"], rec["ttype"])
+
+
+def _row_field(row: dict[str, Any], known: dict[int, _TrackedField]) -> _TrackedField:
+    field_id = _many2one_id(row.get("field_id"))
+    if field_id is not None:
+        return known.get(field_id, _UNKNOWN_FIELD)
+    # Odoo keeps the description of a deleted field in field_info.
+    info = row.get("field_info") or {}
+    return _TrackedField(info.get("name", ""), info.get("desc", ""), info.get("type", "char"))
+
+
+def _build_event(row: dict[str, Any], tracked: _TrackedField, msg: dict[str, Any]) -> TrackingEvent:
+    old_val, new_val = resolve_values(row, tracked.field_type)
+    author = msg.get("author_id")
+    return TrackingEvent(
+        id=row["id"],
+        field_name=tracked.name,
+        field_description=tracked.description,
+        old_value=old_val,
+        new_value=new_val,
+        date=msg.get("date", ""),
+        author=author[1] if isinstance(author, list) and len(author) >= 2 else "",
+        message_id=_many2one_id(row.get("mail_message_id")),
+    )
+
+
 async def check(
     client: OdooClient,
     model: str,
 ) -> CdcCheckResult:
-    """Check whether a model has tracked fields."""
+    """Check whether changes to a model's own records are tracked.
+
+    ``has_tracking`` is true only for a model that inherits ``mail.thread`` and
+    has tracked fields. ``tracked_fields`` lists the tracked fields either way:
+    ``account.move.line`` has some, but no messages of its own.
+    """
+    threads = await client.search_read(
+        "ir.model",
+        [("model", "=", model), ("is_mail_thread", "=", True)],
+        fields=["id"],
+        limit=1,
+    )
     fields = await client.search_read(
         "ir.model.fields",
         [("model", "=", model), ("tracking", "!=", False)],
@@ -50,7 +118,7 @@ async def check(
     tracked = [f["name"] for f in fields]
     return CdcCheckResult(
         model=model,
-        has_tracking=bool(tracked),
+        has_tracking=bool(threads and tracked),
         tracked_fields=tracked,
     )
 
@@ -61,7 +129,10 @@ async def get_history(
     res_id: int,
     options: GetHistoryOptions | None = None,
 ) -> list[TrackingEvent]:
-    """Fetch tracking history for a specific record."""
+    """Fetch tracking history for a specific record.
+
+    Odoo lets only the Settings group (``base.group_system``) read tracking values.
+    """
     opts = options or GetHistoryOptions()
     # First get message IDs for this record
     msg_domain: list[Any] = [
@@ -85,43 +156,23 @@ async def get_history(
     # Fetch tracking values
     tv_domain: list[Any] = [("mail_message_id", "in", msg_ids)]
     if opts.field_names:
-        tv_domain.append(("field", "in", opts.field_names))
+        tv_domain.extend(_field_names_domain(opts.field_names))
     tracking_rows = await client.search_read(
         "mail.tracking.value",
         tv_domain,
         fields=_TRACKING_FIELDS,
         order="id desc",
     )
-    if not tracking_rows:
-        return []
-
-    # Resolve field types
-    field_names = list({r["field"] for r in tracking_rows if r.get("field")})
-    field_meta = await ensure_fields_cached(client, model, field_names) if field_names else {}
+    known: dict[int, _TrackedField] = {}
+    await _load_fields(client, tracking_rows, known)
 
     events: list[TrackingEvent] = []
     for row in tracking_rows:
-        fname = row.get("field", "")
-        meta = field_meta.get(fname)
-        ftype = meta.field_type if meta else "char"
-        old_val, new_val = resolve_values(row, ftype)
-        msg_id_raw = row.get("mail_message_id")
-        msg_id = msg_id_raw[0] if isinstance(msg_id_raw, list) else msg_id_raw
-        msg = msg_map.get(msg_id, {})
-        author = msg.get("author_id")
-        author_name = author[1] if isinstance(author, list) and len(author) >= 2 else ""
-        events.append(
-            TrackingEvent(
-                id=row["id"],
-                field_name=fname,
-                field_description=row.get("field_desc", ""),
-                old_value=old_val,
-                new_value=new_val,
-                date=msg.get("date", ""),
-                author=author_name,
-                message_id=msg_id if isinstance(msg_id, int) else None,
-            )
-        )
+        tracked = _row_field(row, known)
+        if opts.field_names and tracked.name not in opts.field_names:
+            continue
+        msg_id = _many2one_id(row.get("mail_message_id"))
+        events.append(_build_event(row, tracked, msg_map.get(msg_id, {}) if msg_id is not None else {}))
     return events
 
 
@@ -146,7 +197,7 @@ async def _messages_for_rows(client: OdooClient, tracking_rows: list[dict[str, A
     msgs = await client.read(
         "mail.message",
         [mid for mid in all_msg_ids if isinstance(mid, int)],
-        fields=["id", "date", "author_id", "model"],
+        fields=["id", "date", "author_id"],
     )
     return {m["id"]: m for m in msgs}
 
@@ -155,8 +206,12 @@ async def get_feed(
     client: OdooClient,
     options: GetFeedOptions,
 ) -> AsyncIterator[TrackingEvent]:
-    """Async generator yielding tracking events using id-based cursor pagination."""
+    """Async generator yielding tracking events using id-based cursor pagination.
+
+    Odoo lets only the Settings group (``base.group_system``) read tracking values.
+    """
     cursor = options.since_id
+    known: dict[int, _TrackedField] = {}
 
     while True:
         # Build domain for mail.tracking.value
@@ -170,9 +225,12 @@ async def get_feed(
                 return
             domain.append(("mail_message_id", "in", [m["id"] for m in messages]))
             msg_map = {m["id"]: m for m in messages}
+        else:
+            # Reading messages of other models can fail: Odoo checks access to their records.
+            domain.append(("mail_message_id.model", "=", options.model))
 
         if options.field_names:
-            domain.append(("field", "in", options.field_names))
+            domain.extend(_field_names_domain(options.field_names))
 
         tracking_rows = await client.search_read(
             "mail.tracking.value",
@@ -188,37 +246,16 @@ async def get_feed(
         if not msg_map:
             msg_map = await _messages_for_rows(client, tracking_rows)
 
-        # Filter by model if needed (when no res_ids constraint)
-        field_names = list({r["field"] for r in tracking_rows if r.get("field")})
-        field_meta = await ensure_fields_cached(client, options.model, field_names) if field_names else {}
+        await _load_fields(client, tracking_rows, known)
 
         for row in tracking_rows:
-            fname = row.get("field", "")
-            meta = field_meta.get(fname)
-            ftype = meta.field_type if meta else "char"
-            old_val, new_val = resolve_values(row, ftype)
-            msg_id_raw = row.get("mail_message_id")
-            msg_id = msg_id_raw[0] if isinstance(msg_id_raw, list) else msg_id_raw
-            msg = msg_map.get(msg_id, {}) if isinstance(msg_id, int) else {}
-
-            # Filter: only yield events for the requested model
-            if options.res_ids is None and msg.get("model") and msg["model"] != options.model:
-                cursor = row["id"]
-                continue
-
-            author = msg.get("author_id")
-            author_name = author[1] if isinstance(author, list) and len(author) >= 2 else ""
-            yield TrackingEvent(
-                id=row["id"],
-                field_name=fname,
-                field_description=row.get("field_desc", ""),
-                old_value=old_val,
-                new_value=new_val,
-                date=msg.get("date", ""),
-                author=author_name,
-                message_id=msg_id if isinstance(msg_id, int) else None,
-            )
             cursor = row["id"]
+            msg_id = _many2one_id(row.get("mail_message_id"))
+            msg = msg_map.get(msg_id, {}) if msg_id is not None else {}
+            tracked = _row_field(row, known)
+            if options.field_names and tracked.name not in options.field_names:
+                continue
+            yield _build_event(row, tracked, msg)
 
         if len(tracking_rows) < options.batch_size:
             return
