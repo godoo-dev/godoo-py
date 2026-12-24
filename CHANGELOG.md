@@ -2,6 +2,22 @@
 
 <!-- version list -->
 
+## v0.6.2 (2026-12-24)
+
+### Bug Fixes
+
+- **cdc**: Read field changes from Odoo 18
+  ([`71a3c63`](https://github.com/godoo-dev/godoo-py/commit/71a3c63ee5a335c58794e0d9835d30ab2bbf1c3e))
+
+- **client**: Return None when Odoo omits the JSON-RPC result
+  ([`2286ae4`](https://github.com/godoo-dev/godoo-py/commit/2286ae4ac14f0da0aad2c1b90350ffabab06957c))
+
+### Chores
+
+- Ignore testcontainers state and add source reference markers
+  ([`28c3313`](https://github.com/godoo-dev/godoo-py/commit/28c331361c5c71431b0a8786eee4396a642a065d))
+
+
 ## v0.6.1 (2026-12-23)
 
 ### Bug Fixes
