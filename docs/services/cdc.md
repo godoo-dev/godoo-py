@@ -10,6 +10,7 @@ Access via `client.cdc`.  Reads Odoo's native field-change audit log stored in
 - To read changes with `get_history` or `get_feed`, the connected user must be in
   the Settings group (`base.group_system`). Odoo gives other users an access error
   on `mail.tracking.value`
+  <!-- atlas: mail/tracking-value-columns -->
 
 ## Methods
 
@@ -25,6 +26,7 @@ print(result.tracked_fields)   # ["state", "partner_id", "amount_total", ...]
 
 Returns a `CdcCheckResult` with `model`, `has_tracking`, and `tracked_fields`.
 
+<!-- atlas: mail/tracking-field-introspection -->
 `has_tracking` is true only when the model inherits `mail.thread` and has tracked
 fields. `tracked_fields` lists the tracked fields either way. For example,
 `account.move.line` has tracked fields but does not inherit `mail.thread`, so
@@ -108,6 +110,7 @@ and label that Odoo saved when it was deleted.
 
 What `raw` holds depends on the field type:
 
+<!-- atlas: mail/tracking-value-columns -->
 - **Selection:** the label, such as `"Opportunity"`, not the key `"opportunity"`.
   Odoo's tracking does not store the key, so do not compare `raw` with selection keys
 - **Many2one:** the record ID; `display` is the record's name at the time of the change

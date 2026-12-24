@@ -104,6 +104,7 @@ async def check(
     has tracked fields. ``tracked_fields`` lists the tracked fields either way:
     ``account.move.line`` has some, but no messages of its own.
     """
+    # atlas: mail/tracking-field-introspection
     threads = await client.search_read(
         "ir.model",
         [("model", "=", model), ("is_mail_thread", "=", True)],

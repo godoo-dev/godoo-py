@@ -240,6 +240,7 @@ def _wire_value(value: Any, annotation: Any) -> Any:
     """Transform one Odoo wire value for a field with ``annotation``."""
     if value is False:
         # False for list-annotated fields maps to [] BEFORE the generic False->None rule.
+        # atlas: base/read-empty-relations-and-id
         if _annotation_is_list(annotation):
             return []
         # D-02: preserve False for bool-annotated fields (bare bool AND bool | None)

@@ -23,6 +23,7 @@ def resolve_values(
     - datetime: old_value_datetime / new_value_datetime
     - many2one: old_value_integer (id) + old_value_char (name)
     """
+    # atlas: mail/tracking-value-columns
     if field_type in ("integer",):
         old_raw = row.get("old_value_integer", 0)
         new_raw = row.get("new_value_integer", 0)
