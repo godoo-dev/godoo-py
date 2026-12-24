@@ -124,8 +124,12 @@ option and value rules as patches, including duplicate-target rejection.
 
 Omitting the properties field leaves its defaults to Odoo. A supplied mapping is
 sparse: only supplied keys are encoded, and omitted property defaults remain
-server-owned. `None` explicitly clears a supplied property. An empty mapping is
-valid; a non-mapping properties value is rejected.
+server-owned. `None` explicitly clears a supplied property: the client sends it as
+`False`, or `[]` for tags and many2many. This matters for scalar defaults on Odoo
+18, where a raw `null` at creation stores the default while `False` does not. An
+empty mapping is valid; a non-mapping properties value is rejected.
+
+<!-- atlas: base/properties-create-defaults-and-clearing -->
 
 Definitions refresh by default, with the same drift checks as patches;
 `refresh=False` uses the retained snapshot. All input mappings are copied before
@@ -146,8 +150,14 @@ creation using technical IDs only.
 Odoo 19 can return a property entry without a `value` key. Definition-aware
 reads return `None` for an omitted scalar, including a boolean, and `[]` for
 omitted tags or many2many values. They preserve defaults returned by the
-server and explicit boolean `False`. If Odoo 18 returns `False` for an unset
-boolean, the client cannot distinguish it from an explicit `False`.
+server and explicit boolean `False`.
+
+Odoo 18 includes a `value` key for every property in the definition. An unset
+boolean reads as `False`, so the client cannot distinguish it from an explicit
+`False`. This also applies to a boolean added to the definition after the record
+was last written, even if its new definition has a default.
+
+<!-- atlas: base/properties-unset-value-shapes -->
 
 A missing non-separator entry, duplicate or unexpected ID, changed type or
 comodel, unsupported kind or malformed value still raises `PropertyValueError`.
