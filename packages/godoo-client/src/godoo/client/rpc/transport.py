@@ -27,10 +27,12 @@ class JsonRpcTransport:
     def __init__(self, base_url: str, db: str, timeout: float | None = None) -> None:
         self._base_url = base_url.rstrip("/")
         self._db = db
-        # Single-worker Odoo drops pooled keep-alive connections between
-        # requests, so each RPC must open a fresh connection (see issue #1);
-        # httpx's retries= option does not cover mid-request
-        # RemoteProtocolError on an already-pooled connection.
+        # Odoo 18's threaded server, run without worker processes (the default),
+        # sends "Connection: close" on every reply and closes the connection.
+        # Reusing a pooled connection before noticing drops the request, so each
+        # RPC opens a fresh one (see issue #1); httpx's retries= option does not
+        # cover mid-request RemoteProtocolError on an already-pooled connection.
+        # atlas: base/threaded-server-closes-connections
         self._limits = httpx.Limits(max_keepalive_connections=0)
         self._client = httpx.AsyncClient(timeout=timeout, limits=self._limits)
         self._session: OdooSessionInfo | None = None
@@ -61,6 +63,8 @@ class JsonRpcTransport:
                 "args": [self._db, username, password, {}],
             },
         )
+        # Odoo 18 reports a wrong password here as a false result, not an error.
+        # atlas: base/session-authenticate-replies
         if not uid:
             raise OdooAuthError("Authentication failed: invalid credentials or database")
 

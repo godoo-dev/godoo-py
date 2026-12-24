@@ -128,4 +128,6 @@ These commands grant no permission to test a shared or production instance.
 - The `module_manager` on the started container can install additional modules
   at runtime if a specific test needs them
 - Container startup waits for a successful `/web/session/authenticate` call,
-  not just log output, so your client is guaranteed ready
+  not just log output, so your client is guaranteed ready. The check is the
+  returned `uid`: Odoo 18 also answers a failed login with HTTP 200
+  <!-- atlas: base/session-authenticate-replies -->

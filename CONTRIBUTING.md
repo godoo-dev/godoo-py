@@ -143,7 +143,8 @@ Tests use `OdooTestContainer` which:
 
 1. Creates a Docker network
 2. Starts PostgreSQL (with seed image if available, fresh otherwise)
-3. Starts Odoo, waits for ORM readiness (probes `/web/session/authenticate`)
+3. Starts Odoo, waits for ORM readiness (probes `/web/session/authenticate` for a `uid`; the HTTP status alone does not show success)
+   <!-- atlas: base/session-authenticate-replies -->
 4. Installs requested modules (handles server restarts during install)
 5. Returns an authenticated `OdooClient`
 

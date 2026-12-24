@@ -105,6 +105,9 @@ async def check(
     ``account.move.line`` has some, but no messages of its own.
     """
     # atlas: mail/tracking-field-introspection
+    # On Odoo 18, is_mail_thread identifies mail.thread models; inherited_model_ids
+    # does not list mixins.
+    # atlas: base/model-inheritance-metadata
     threads = await client.search_read(
         "ir.model",
         [("model", "=", model), ("is_mail_thread", "=", True)],

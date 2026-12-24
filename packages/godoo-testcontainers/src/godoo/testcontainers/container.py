@@ -328,6 +328,9 @@ class OdooTestContainer:
             "method": "call",
             "params": {"db": database, "login": "admin", "password": self._admin_password},
         }
+        # A failed login also answers HTTP 200 on Odoo 18: only result.uid shows
+        # that the database is usable.
+        # atlas: base/session-authenticate-replies
         async with httpx.AsyncClient() as http:
             for i in range(max_attempts):
                 with contextlib.suppress(httpx.HTTPError):
