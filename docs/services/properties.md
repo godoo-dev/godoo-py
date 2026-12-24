@@ -46,6 +46,8 @@ property_definitions = await client.properties.definitions(
 )
 ```
 
+<!-- atlas: base/properties-definition-of-unreadable-parent -->
+
 Discovery uses field metadata to find the parent relation and definition field.
 Custom models can supply `parent_field=` and `definition_field=` overrides; those
 fields undergo the same validation. Parent reads use normal access rights, so

@@ -4,8 +4,13 @@ Access via `client.timesheets`.  Tracks time on projects via `account.analytic.l
 
 ## Timer workflow
 
-The timer workflow mirrors Odoo's UI timer -- start a timer with zero hours,
-then stop it to compute the elapsed duration automatically:
+<!-- atlas: modules/timesheets-zero-hour-line -->
+
+Odoo 18 Community has no timesheet timer: `hr_timesheet` adds no timer flag and
+no `timer_start` field. The service emulates one with ordinary lines. A line
+with zero hours counts as running, and `stop_timer` computes the elapsed time
+from the line's `create_date`. Odoo Enterprise has its own timer, which this
+service does not use.
 
 ```python
 from godoo.client.services.timesheets.types import TimerStartOptions
@@ -45,17 +50,20 @@ entry = await client.timesheets.log_time(
 
 ### start_timer
 
-Create a timesheet entry with `unit_amount=0` and the timer flag set.
-Returns the created record dict.
+Create a timesheet entry dated today (UTC) with `unit_amount=0`. Returns the
+created record dict. Nothing else marks the entry as a timer.
 
 ### stop_timer
 
-Stop a running timer by timesheet ID.  Computes elapsed hours from
-`timer_start` and writes `unit_amount`.  Returns the updated record dict.
+Compute the hours elapsed since the entry's `create_date`, rounded to two
+decimals with a minimum of 0.01, and write them to `unit_amount`. Returns the
+updated record dict. It does not check that the entry has zero hours, so calling
+it on a completed entry overwrites the logged hours.
 
 ### get_running_timers
 
-List all currently running timers for an employee:
+List the employee's entries with `unit_amount` 0, newest first. This includes
+any zero-hour line with that employee, whether or not `start_timer` created it:
 
 ```python
 timers = await client.timesheets.get_running_timers()

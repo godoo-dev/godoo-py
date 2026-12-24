@@ -569,7 +569,10 @@ class OdooClient:
     async def fields_get(self, model: str, attributes: list[str] | None = None) -> dict[str, Any]:
         """Return field metadata keyed by technical name.
 
-        See atlas:base/introspect-fields-get.
+        A field the user may not access is left out without an error, so a
+        missing name does not show that the field does not exist.
+
+        See atlas:base/introspect-fields-get and atlas:base/fields-get-omits-restricted-fields.
         """
         kw: dict[str, Any] = {}
         if attributes is not None:

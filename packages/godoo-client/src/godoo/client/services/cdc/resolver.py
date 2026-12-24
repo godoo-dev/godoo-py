@@ -40,6 +40,7 @@ def resolve_values(
             TypedValue(raw=new_raw, display=str(new_raw)),
         )
 
+    # Odoo 18 does not track html fields: the write raises NotImplementedError.
     if field_type in ("text", "html"):
         old_raw = row.get("old_value_text") or row.get("old_value_char", "")
         new_raw = row.get("new_value_text") or row.get("new_value_char", "")
