@@ -164,7 +164,7 @@ def test_x2many_optional_false_becomes_empty_list() -> None:
 
 
 def test_m2o_restricted_display_name() -> None:
-    """[id, False] on a Ref-annotated field produces Ref(id=id, name=None) (restricted display name)."""
+    """[id, False] on a Ref-annotated field produces Ref(id=id, name=None) (missing display name)."""
     p = _TestPartner.model_validate({"id": 1, "parent_id": [3, False]})
     assert p.parent_id is not None
     assert p.parent_id.id == 3

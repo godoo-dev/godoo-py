@@ -428,8 +428,10 @@ class OdooClient:
             typed_model = cast("type[Any]", model)
             odoo_name: str = typed_model.__odoo_model__
             if fields is not None:
-                # Inject 'id' into the fields sent to Odoo — search_read does NOT auto-include id.
+                # Odoo 18 returns 'id' even when it is not requested. It is listed here so the
+                # derived partial model always declares it.
                 # Use dict.fromkeys to deduplicate while preserving order (id first).
+                # atlas: base/read-empty-relations-and-id
                 effective_fields = list(dict.fromkeys(["id", *fields]))
                 kwargs["fields"] = effective_fields
                 try:

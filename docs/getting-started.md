@@ -103,6 +103,23 @@ Count matching records without fetching them:
 total = await client.search_count("sale.order", [("state", "=", "sale")])
 ```
 
+### read_group
+
+<!-- atlas: base/read-group-result-shape -->
+
+There is no dedicated helper, so use `call`. Odoo 18 groups lazily by default:
+with several `groupby` fields, only the first one is grouped. Pass `lazy=False`
+to get one row per combination, with the record count in `__count`.
+
+```python
+rows = await client.call(
+    "res.partner",
+    "read_group",
+    [[("is_company", "=", True)], ["country_id"], ["country_id", "type"]],
+    {"lazy": False},
+)
+```
+
 ### create
 
 Create a new record and get its ID back:

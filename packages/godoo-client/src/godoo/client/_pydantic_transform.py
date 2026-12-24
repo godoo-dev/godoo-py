@@ -227,7 +227,7 @@ def _annotation_is_list(annotation: Any) -> bool:
 
 
 def _is_m2o_pair(value: Any) -> bool:
-    # Finding #3: accept False as value[1] for restricted display names
+    # Finding #3: accept False as value[1], a missing display name
     return (
         isinstance(value, list)
         and len(value) == 2

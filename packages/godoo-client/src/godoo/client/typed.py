@@ -23,9 +23,11 @@ class OdooModel(Protocol):
 class Ref[T]:
     """Typed many2one reference: numeric id + display name.
 
-    ``name`` is ``str | None`` to handle restricted display names — Odoo
-    returns ``[id, False]`` when the current user cannot read the related
-    record's display name. The wire transform sets ``name=None`` in that case.
+    ``name`` is ``str | None``: the wire transform sets ``name=None`` when the
+    pair carries ``False`` as its name. A name does not prove access to the
+    related record: Odoo 18 returns the display name even when a record rule
+    hides that record, and reading the ref then raises ``OdooAccessError``.
+    See atlas:base/many2one-name-of-hidden-record.
     """
 
     id: int

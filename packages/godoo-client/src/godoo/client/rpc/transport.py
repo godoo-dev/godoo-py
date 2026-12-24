@@ -158,7 +158,8 @@ class JsonRpcTransport:
         exception_type: str = (data.get("exception_type") or "").lower()
         name: str = data.get("name") or ""
 
-        # Check exception_type first
+        # Check exception_type first. Odoo 18 does not send it; data.name decides there.
+        # atlas: base/rpc-error-data-keys
         if exception_type in ("access_denied",):
             return OdooAuthError(message, code=code, data=data)
         if exception_type in ("access_error",):

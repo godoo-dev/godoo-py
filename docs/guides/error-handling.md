@@ -77,6 +77,11 @@ the other IDs are readable. `search` returns only the IDs the user may see.
 
 <!-- atlas: base/read-deleted-and-rule-hidden-ids -->
 
+A many2one on a readable record can still name a hidden one: Odoo 18 returns its
+ID and display name, and reading that ID raises `OdooAccessError`.
+
+<!-- atlas: base/many2one-name-of-hidden-record -->
+
 ### OdooMissingError
 
 The requested record does not exist:
@@ -140,16 +145,18 @@ except OdooAuthError as e:
 
 ## RPC error classification
 
-When Odoo returns an error, godoo classifies it in two steps:
+When Odoo returns an error, godoo classifies it by `data.name`, the Python class
+name of the server exception, for example `odoo.exceptions.AccessError`. A name
+that matches none of the classes above, such as `builtins.ValueError` for an
+unknown field, raises a plain `OdooRpcError`.
 
-1. **Check `exception_type`** in the response -- maps directly to `ValidationError`,
-   `AccessError`, `MissingError`, etc.
-2. **Fall back to `data.name`** -- Odoo 18 puts the exception class here, for example
-   `odoo.exceptions.AccessError`
+Odoo 18 does not send `data.exception_type`. godoo still checks that key first
+when a response carries it, and otherwise uses `data.name`.
 
+<!-- atlas: base/rpc-error-data-keys -->
 <!-- atlas: base/errors-rpc-standard-exception-context -->
 
-This two-step approach classifies structured faults; runtime compatibility requires version-specific proof.
+Runtime compatibility with other Odoo versions requires version-specific proof.
 
 ## Common patterns
 
