@@ -191,70 +191,70 @@ async def is_closing_entry(
 # ---------------------------------------------------------------------------
 
 
-async def calculate_days_to_pay(
-    client: OdooClient,
-    move_id: int,
-) -> DaysToPayResult:
-    """Calculate days from invoice date to payment date."""
-    moves = await client.read(
-        "account.move",
-        move_id,
-        fields=["invoice_date", "invoice_date_due", "payment_state", "state"],
-    )
-    if not moves:
-        return DaysToPayResult(move_id=move_id, invoice_date="", payment_date=None, days_to_pay=None)
-    move = moves[0]
-    inv_date_str = move.get("invoice_date") or ""
-    if not inv_date_str:
-        return DaysToPayResult(move_id=move_id, invoice_date="", payment_date=None, days_to_pay=None)
-
+async def _settlement_date(client: OdooClient, move_id: int) -> str | None:
+    """Return the date an invoice was settled, or ``None`` while it is open."""
     # atlas: modules/accounting-days-to-pay-via-full-reconcile
-    # Find reconciled payment lines
-    move_lines = await client.search_read(
+    lines = await client.search_read(
         "account.move.line",
-        [("move_id", "=", move_id), ("full_reconcile_id", "!=", False)],
-        fields=["full_reconcile_id"],
-        limit=1,
+        [
+            ("move_id", "=", move_id),
+            ("account_id.account_type", "in", ["asset_receivable", "liability_payable"]),
+        ],
+        fields=["reconciled"],
     )
-    if not move_lines:
-        return DaysToPayResult(
-            move_id=move_id,
-            invoice_date=inv_date_str,
-            payment_date=None,
-            days_to_pay=None,
-        )
-    full_rec_id = _m2o_id(move_lines[0]["full_reconcile_id"])
-    if full_rec_id is None:
-        return DaysToPayResult(
-            move_id=move_id,
-            invoice_date=inv_date_str,
-            payment_date=None,
-            days_to_pay=None,
-        )
-    # Get the payment side lines
-    payment_lines = await client.search_read(
+    if not lines or not all(line["reconciled"] for line in lines):
+        return None
+    line_ids = [line["id"] for line in lines]
+    partials = await client.search_read(
+        "account.partial.reconcile",
+        ["|", ("debit_move_id", "in", line_ids), ("credit_move_id", "in", line_ids)],
+        fields=["debit_move_id", "credit_move_id", "exchange_move_id"],
+    )
+    matched = {_m2o_id(p[side]) for p in partials for side in ("debit_move_id", "credit_move_id")}
+    # Odoo matches the exchange difference of a payment with the invoice line too,
+    # in an entry that can be dated later, such as at the end of the month.
+    exchange_moves = [p["exchange_move_id"][0] for p in partials if p["exchange_move_id"]]
+    counterparts = await client.search_read(
         "account.move.line",
-        [("full_reconcile_id", "=", full_rec_id), ("move_id", "!=", move_id)],
+        [("id", "in", list(matched - set(line_ids))), ("move_id", "not in", exchange_moves)],
         fields=["date"],
         order="date desc",
         limit=1,
     )
-    if not payment_lines:
-        return DaysToPayResult(
-            move_id=move_id,
-            invoice_date=inv_date_str,
-            payment_date=None,
-            days_to_pay=None,
-        )
-    pay_date_str = payment_lines[0]["date"]
+    return counterparts[0]["date"] if counterparts else None
+
+
+async def calculate_days_to_pay(
+    client: OdooClient,
+    move_id: int,
+) -> DaysToPayResult:
+    """Calculate days from invoice date to the date the invoice was settled.
+
+    An invoice is settled once every one of its receivable or payable lines is
+    reconciled, whatever its ``payment_state``. ``payment_date`` is then the
+    latest date among the entries matched with those lines: payments, but also
+    credit notes and write-offs. The exchange-difference entry that Odoo books
+    with a payment in a foreign currency is ignored. One that Odoo 17 or 18 books
+    only on completing the full reconciliation is not recognized and can set the
+    date. Until the invoice is settled, or when no entry is matched,
+    ``payment_date`` and ``days_to_pay`` are ``None``.
+
+    ``days_to_pay`` is 0 when the settlement predates the invoice.
+
+    See atlas:modules/accounting-days-to-pay-via-full-reconcile.
+    """
+    moves = await client.read("account.move", move_id, fields=["invoice_date"])
+    inv_date_str = (moves[0].get("invoice_date") or "") if moves else ""
+    pay_date_str = await _settlement_date(client, move_id) if inv_date_str else None
+    if pay_date_str is None:
+        return DaysToPayResult(move_id=move_id, invoice_date=inv_date_str, payment_date=None, days_to_pay=None)
     inv_date = datetime.strptime(inv_date_str, "%Y-%m-%d")
     pay_date = datetime.strptime(pay_date_str, "%Y-%m-%d")
-    days = (pay_date - inv_date).days
     return DaysToPayResult(
         move_id=move_id,
         invoice_date=inv_date_str,
         payment_date=pay_date_str,
-        days_to_pay=max(days, 0),
+        days_to_pay=max((pay_date - inv_date).days, 0),
     )
 
 

@@ -232,7 +232,7 @@ def test_required_missing_docker_is_a_failure(candidate, tmp_path: Path) -> None
         env=env,
     )
     assert result.returncode != 0 and "docker-readiness exited" in result.stderr
-    assert not (tmp_path / "no-docker/integration.log").exists()
+    assert not list((tmp_path / "no-docker").glob("integration*.log"))
 
 
 @pytest.mark.parametrize("passed", [False, "true", None])

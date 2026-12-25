@@ -74,6 +74,7 @@ def _row_field(row: dict[str, Any], known: dict[int, _TrackedField]) -> _Tracked
     field_id = _many2one_id(row.get("field_id"))
     if field_id is not None:
         return known.get(field_id, _UNKNOWN_FIELD)
+    # atlas: mail/tracking-value-columns
     # Odoo keeps the description of a deleted field in field_info.
     info = row.get("field_info") or {}
     return _TrackedField(info.get("name", ""), info.get("desc", ""), info.get("type", "char"))

@@ -77,19 +77,30 @@ if await client.accounting.is_closing_entry(move_id=999):
 
 <!-- atlas: modules/accounting-days-to-pay-via-full-reconcile -->
 
-Calculate the number of days between invoice date and payment date by tracing
-the reconciliation chain:
+Calculate the number of days between the invoice date and the date the invoice
+was settled:
 
 ```python
 result = await client.accounting.calculate_days_to_pay(move_id=450)
 if result.days_to_pay is not None:
     print(f"Paid in {result.days_to_pay} days")
 else:
-    print("Not yet paid")
+    print("Not yet settled")
 ```
 
 Returns a `DaysToPayResult` with `move_id`, `invoice_date`, `payment_date`,
 and `days_to_pay`.
+
+The invoice is settled once all its receivable or payable lines are reconciled,
+whatever its `payment_state`. `payment_date` is the latest date among the
+entries matched with those lines. These are usually payments, but a credit note
+or a write-off counts too. Other invoices settled by the same payment do not
+affect the date, nor does the exchange-difference entry that Odoo books with a
+payment in a foreign currency. An exchange entry that Odoo 17 or 18 books only
+on completing the full reconciliation, for example with
+`account.disable_partial_exchange_diff` set, is not recognized and can set the
+date. While the invoice is open, or when no entry is
+matched with it, `payment_date` and `days_to_pay` are `None`.
 
 ## Cash balance
 

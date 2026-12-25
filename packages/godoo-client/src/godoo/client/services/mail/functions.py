@@ -30,6 +30,7 @@ def ensure_html_body(body: str) -> str:
 
 def _extract_id(result: Any) -> int:
     """Normalise the return value of message_post to a single int."""
+    # atlas: mail/message-post-return-and-defaults
     if isinstance(result, int):
         return result
     if isinstance(result, list) and len(result) > 0:

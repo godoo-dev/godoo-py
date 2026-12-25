@@ -35,8 +35,8 @@ uv sync --frozen --all-packages --all-extras
 
 Package proof builds all four wheels, then imports and drives their public APIs
 in a noneditable consumer outside the checkout. Odoo proof installs the same
-hashed wheels, selects root and package integration suites, observes server major 18 and
-checks cleanup. Docker is required; missing Docker, skips and empty selection fail.
+hashed wheels, runs the root and package integration suites at the same time, each on its own
+Odoo containers, observes server major 18 and checks cleanup. Docker is required; missing Docker, skips and empty selection fail.
 The intentionally empty `godoo` distribution stays metadata-only.
 
 Version preparation produces reviewable manifest/changelog changes before final

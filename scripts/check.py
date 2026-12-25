@@ -17,10 +17,19 @@ import sys
 import tempfile
 import tomllib
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = {"godoo-client", "godoo-introspection", "godoo-testcontainers", "godoo"}
+# Evidence label: the pytest target, and the test modules its report must contain.
+INTEGRATION_SUITES = {
+    "integration-root": ("tests/integration", ("tests.integration.",)),
+    "integration-packages": (
+        "package_tests",
+        ("package_tests.godoo_testcontainers.", "package_tests.godoo_client."),
+    ),
+}
 MYPY = [f"packages/{name}/src" for name in sorted(PACKAGES - {"godoo"})]
 
 
@@ -68,13 +77,12 @@ def run(args: list[str], evidence: Path, label: str, *, cwd: Path = ROOT, env: d
         raise RuntimeError(f"{label} exited {result.returncode}; see {evidence}")
 
 
-def check_junit(path: Path, *, integration: bool = False) -> None:
+def check_junit(path: Path, *, expected: tuple[str, ...] = ()) -> None:
     cases = list(ET.parse(path).getroot().iter("testcase"))
     if not cases or any(c.find(tag) is not None for c in cases for tag in ("skipped", "failure", "error")):
         raise RuntimeError(f"empty, skipped or failed required suite: {path}")
-    if integration:
+    if expected:
         classes = [c.get("classname", "") for c in cases]
-        expected = ("tests.integration.", "package_tests.godoo_testcontainers.", "package_tests.godoo_client.")
         if any(not any(suite in name for name in classes) for suite in expected):
             raise RuntimeError("root, testcontainers and client integration suites must all execute")
 
@@ -229,6 +237,30 @@ def package(artifacts: Path, evidence: Path, scratch: Path) -> None:
     run([str(scratch / "venv/bin/godoo-introspect"), "--help"], evidence, "installed-cli", cwd=scratch)
 
 
+def integration_suite(python: Path, label: str, target: str, scratch: Path, evidence: Path, env: dict) -> None:
+    run(
+        [
+            str(python),
+            "-m",
+            "pytest",
+            target,
+            "--import-mode=importlib",
+            "-p",
+            "proof_plugin",
+            "-m",
+            "integration",
+            "-v",
+            "-s",
+            "--junitxml",
+            str(evidence / f"{label}.xml"),
+        ],
+        evidence,
+        label,
+        cwd=scratch,
+        env=env,
+    )
+
+
 def odoo(major: int, artifacts: Path, evidence: Path, scratch: Path, baseline: Path | None) -> None:
     verify_manifest(artifacts)
     if os.environ.get("ODOO_VERSION", f"{major}.0") not in (str(major), f"{major}.0"):
@@ -268,29 +300,17 @@ def odoo(major: int, artifacts: Path, evidence: Path, scratch: Path, baseline: P
             "TESTCONTAINERS_RYUK_DISABLED": "true",
         }
     )
-    run(
-        [
-            str(python),
-            "-m",
-            "pytest",
-            "tests/integration",
-            "package_tests",
-            "--import-mode=importlib",
-            "-p",
-            "proof_plugin",
-            "-m",
-            "integration",
-            "-v",
-            "-s",
-            "--junitxml",
-            str(evidence / "integration.xml"),
-        ],
-        evidence,
-        "integration",
-        cwd=scratch,
-        env=env,
-    )
-    check_junit(evidence / "integration.xml", integration=True)
+    # Each suite starts its own Odoo containers, so they run at the same time. Leaving the
+    # executor waits for all of them, so a failure never abandons another suite's containers.
+    with ThreadPoolExecutor() as executor:
+        suites = [
+            executor.submit(integration_suite, python, label, target, scratch, evidence, env)
+            for label, (target, _) in INTEGRATION_SUITES.items()
+        ]
+    for suite in suites:
+        suite.result()
+    for label, (_, expected) in INTEGRATION_SUITES.items():
+        check_junit(evidence / f"{label}.xml", expected=expected)
 
 
 def main() -> None:
