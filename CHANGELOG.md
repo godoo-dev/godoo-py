@@ -2,6 +2,38 @@
 
 <!-- version list -->
 
+## v0.6.3 (2026-12-26)
+
+### Bug Fixes
+
+- **client**: Handle omitted `value` keys on Odoo 19 properties in `properties_to_write_format()`,
+  `update_safely()`, and `update_safely_batch()`, encoding unset `tags`/`many2many` as `[]` and
+  other types as `False`; clear `integer` and `float` properties with `None` (`null`) on
+  `write`/`patch` while keeping `False` on `create` so defaults are not triggered
+  ([`1e05b8e`](https://github.com/godoo-dev/godoo-py/commit/1e05b8e75ba3ece1615ad38134f63b263ac0ba78))
+
+- **client**: Fix `calculate_days_to_pay()` to resolve the settlement date from partial
+  reconciliation entries matched directly to the invoice rather than all entries in the full
+  reconciliation
+  ([`c31c1dd`](https://github.com/godoo-dev/godoo-py/commit/c31c1dd1e2cd0d4f77674585964446920004ec21))
+
+- **testcontainers**: Install all missing requested modules in `OdooTestContainer` in a single
+  Odoo operation, falling back to per-module installation if the joint call fails
+  ([`33a5860`](https://github.com/godoo-dev/godoo-py/commit/33a5860d727f7345f19d5193a43a2289d3deb14f))
+
+### Documentation
+
+- Update guides and comments for Odoo 18/19 accuracy covering properties defaults and clearing,
+  mail `message_post` return values, timesheet timer emulation, RPC error classification,
+  `search_read`/`read_group` shapes, and connection/login/mixin behaviour
+  ([`ea88e8f`](https://github.com/godoo-dev/godoo-py/commit/ea88e8f95faf08eae1d723068e7004265f79605e),
+  [`f9ed51e`](https://github.com/godoo-dev/godoo-py/commit/f9ed51e4a0c275dad23abfc5f2f00e3497377566),
+  [`fbaa9f4`](https://github.com/godoo-dev/godoo-py/commit/fbaa9f42ec896b873238c59d9423c22bfca1d50c),
+  [`c67b1c5`](https://github.com/godoo-dev/godoo-py/commit/c67b1c594563bc4bdb013bc0bfa879f9fcf16669),
+  [`c31c1dd`](https://github.com/godoo-dev/godoo-py/commit/c31c1dd1e2cd0d4f77674585964446920004ec21),
+  [`1e05b8e`](https://github.com/godoo-dev/godoo-py/commit/1e05b8e75ba3ece1615ad38134f63b263ac0ba78))
+
+
 ## v0.6.2 (2026-12-24)
 
 ### Bug Fixes
