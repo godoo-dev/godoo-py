@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 import httpx
 from godoo.client import OdooClient, OdooClientConfig
-from godoo.client.errors import OdooNetworkError, OdooTimeoutError
+from godoo.client.errors import OdooError, OdooNetworkError, OdooTimeoutError
 from godoo.client.services.modules import ModuleManager
 from godoo.testcontainers.seed_resolver import SeedInfo, normalise_odoo_version, resolve_seed_info
 from godoo.testcontainers.snapshot import (
@@ -293,9 +293,34 @@ class OdooTestContainer:
                 logger.error("Failed to get container logs: %s", log_err)
             raise
 
+    async def _install_together(self, client: OdooClient, modules: list[str], url: str, ready_attempts: int) -> None:
+        """Install all missing modules in one Odoo operation.
+
+        Odoo rebuilds its registry after every operation, so one call costs less than
+        one call per module. The per-module pass that follows verifies each module, and
+        installs and reports whatever this call could not.
+        See atlas:base/modules-install-lifecycle.
+        """
+        if len(set(modules)) < 2:
+            return
+        missing = await client.search_read(
+            "ir.module.module", [["name", "in", modules], ["state", "=", "uninstalled"]], fields=["id"]
+        )
+        if len(missing) < 2:
+            return
+        logger.info("Installing %d modules together", len(missing))
+        try:
+            await client.call("ir.module.module", "button_immediate_install", [[row["id"] for row in missing]], {})
+        except OdooError as exc:
+            logger.info("Installing modules one at a time after: %s", exc)
+            if isinstance(exc, OdooNetworkError):
+                await self._wait_for_odoo_ready(url, self._database, max_attempts=ready_attempts)
+                await client.authenticate()
+
     async def _install_modules(
         self, client: OdooClient, mm: ModuleManager, to_install: list[str], url: str, ready_attempts: int
     ) -> None:
+        await self._install_together(client, to_install, url, ready_attempts)
         for mod in to_install:
             if await mm.is_module_installed(mod):
                 continue

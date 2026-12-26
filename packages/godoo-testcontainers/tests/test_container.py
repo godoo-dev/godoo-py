@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from godoo.client.errors import OdooNetworkError, OdooRpcError
 from godoo.testcontainers.container import OdooTestContainer
 from godoo.testcontainers.seed_resolver import SeedInfo
 
@@ -122,3 +123,50 @@ def test_postgres_runs_without_durability_flushes(seeded: bool) -> None:
     if seeded:
         tcp_wait.assert_called_once_with(["pg_isready", "-h", "127.0.0.1"])
         pg.waiting_for.assert_called_once_with(tcp_wait.return_value.with_startup_timeout.return_value)
+
+
+async def _install(client: MagicMock, installed: list[bool]) -> tuple[AsyncMock, AsyncMock]:
+    manager = MagicMock(is_module_installed=AsyncMock(side_effect=installed), install_module=AsyncMock())
+    container = OdooTestContainer(properties={})
+    with patch.object(container, "_wait_for_odoo_ready", new=AsyncMock()) as ready:
+        await container._install_modules(client, manager, ["crm", "sale"], "http://odoo", 1)
+    return manager.install_module, ready
+
+
+async def test_missing_modules_install_in_one_operation() -> None:
+    client = MagicMock(search_read=AsyncMock(return_value=[{"id": 4}, {"id": 9}]), call=AsyncMock())
+    install_module, _ready = await _install(client, [True, True])
+    client.search_read.assert_awaited_once_with(
+        "ir.module.module", [["name", "in", ["crm", "sale"]], ["state", "=", "uninstalled"]], fields=["id"]
+    )
+    client.call.assert_awaited_once_with("ir.module.module", "button_immediate_install", [[4, 9]], {})
+    install_module.assert_not_awaited()
+
+
+@pytest.mark.parametrize("modules", [[], ["crm"], ["crm", "crm"]])
+async def test_fewer_than_two_distinct_modules_skip_batch_lookup(modules: list[str]) -> None:
+    client = MagicMock(search_read=AsyncMock(), call=AsyncMock())
+    manager = MagicMock(is_module_installed=AsyncMock(return_value=True), install_module=AsyncMock())
+    container = OdooTestContainer(properties={})
+    await container._install_modules(client, manager, modules, "http://odoo", 1)
+    client.search_read.assert_not_awaited()
+    client.call.assert_not_awaited()
+
+
+async def test_single_missing_module_uses_the_module_manager() -> None:
+    client = MagicMock(search_read=AsyncMock(return_value=[{"id": 9}]), call=AsyncMock())
+    install_module, _ready = await _install(client, [True, False])
+    client.call.assert_not_awaited()
+    install_module.assert_awaited_once_with("sale")
+
+
+@pytest.mark.parametrize(("error", "waits"), [(OdooRpcError("busy"), 0), (OdooNetworkError("dropped"), 1)])
+async def test_failed_joint_install_falls_back_to_each_module(error: Exception, waits: int) -> None:
+    client = MagicMock(
+        search_read=AsyncMock(return_value=[{"id": 4}, {"id": 9}]),
+        call=AsyncMock(side_effect=error),
+        authenticate=AsyncMock(),
+    )
+    install_module, ready = await _install(client, [False, False])
+    assert [call.args for call in install_module.await_args_list] == [("crm",), ("sale",)]
+    assert ready.await_count == waits
