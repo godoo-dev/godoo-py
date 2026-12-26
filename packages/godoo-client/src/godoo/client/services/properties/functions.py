@@ -129,9 +129,9 @@ async def patch(
     )
     snapshot = record.property_definitions
     snapshot._scope.check_identity()
-    values = dict(record.properties)
-    values.update(patch_values(changes.items(), snapshot))
-    payload = encode_values(values, snapshot)
+    patch = patch_values(changes.items(), snapshot)
+    payload = encode_values(record.properties, snapshot, operation="create")
+    payload.update(encode_values(patch, snapshot, operation="write"))
     receipts = await dispatch(snapshot._scope, {record_id: payload}, 1)
     require_acknowledged(receipts[0])
 

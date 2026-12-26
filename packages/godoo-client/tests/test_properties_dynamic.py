@@ -354,10 +354,10 @@ async def test_subset_option_aliases_refuse_unmapped_reads_with_raw_ids(api, nam
         ("x_owner", 11, 11),
         ("x_watchers", [11, 12], [11, 12]),
         ("x_priority", None, False),
-        ("x_estimate", None, False),
+        ("x_estimate", None, None),
         ("x_flag", None, False),
         ("x_text", None, False),
-        ("x_cost", None, False),
+        ("x_cost", None, None),
         ("x_date", None, False),
         ("x_when", None, False),
         ("x_owner", None, False),
@@ -852,15 +852,45 @@ async def test_omitted_values_decode_as_unset_and_allow_merged_patches(api):
 
     await bound.patch_many([1, 2], {"estimate": 0})
     assert_payload(transport, 1, {"x_estimate": 0})
-    assert_payload(transport, 2, {**dict.fromkeys(VALUES, False), "x_estimate": 0, "x_tags": [], "x_watchers": []})
+    assert_payload(
+        transport,
+        2,
+        {**dict.fromkeys(VALUES, False), "x_estimate": 0, "x_tags": [], "x_watchers": []},
+    )
+
+    transport.calls.clear()
+    await client.properties.patch(MODEL, 2, field=FIELD, changes={"x_estimate": 0})
+    assert_payload(
+        transport,
+        2,
+        {**dict.fromkeys(VALUES, False), "x_estimate": 0, "x_tags": [], "x_watchers": []},
+    )
 
 
-async def test_legacy_missing_value_entry_rejects_entire_batch(api):
+async def test_legacy_omitted_value_entries_encode_unset_values_and_allow_updates(api):
     client, transport = api
+    omitted_expected = {**dict.fromkeys(VALUES, False), "x_tags": [], "x_watchers": []}
+    assert client.properties.properties_to_write_format(deepcopy(DEFINITIONS)) == omitted_expected
+    assert client.properties.properties_to_write_format(
+        [{"name": "x_estimate", "type": "integer", "value": False}, {"name": "x_cost", "type": "float", "value": False}]
+    ) == {"x_estimate": False, "x_cost": False}
+    assert client.properties.properties_to_write_format([{"name": "x_untyped"}]) == {"x_untyped": False}
+    with pytest.raises(PropertyValueError, match="Unsupported"):
+        client.properties.properties_to_write_format([{"name": "x_future", "type": "json"}])
+
     transport.raw[2] = deepcopy(DEFINITIONS)
-    with pytest.raises(PropertyValueError, match="Missing value"):
-        await client.properties.update_safely_batch(MODEL, [1, 2], FIELD, {"x_estimate": 0})
-    assert transport.writes == []
+    await client.properties.update_safely(MODEL, 2, FIELD, {"x_estimate": 0})
+    assert_payload(transport, 2, {**omitted_expected, "x_estimate": 0})
+
+    transport.calls.clear()
+    transport.raw[3] = [{**deepcopy(d), "value": False} for d in DEFINITIONS]
+    await client.properties.update_safely(MODEL, 3, FIELD, {"x_text": "Note"})
+    assert_payload(transport, 3, {**omitted_expected, "x_text": "Note"})
+
+    transport.calls.clear()
+    await client.properties.update_safely_batch(MODEL, [1, 2], FIELD, {"x_estimate": None, "x_cost": None})
+    assert_payload(transport, 1, {"x_estimate": None, "x_cost": None})
+    assert_payload(transport, 2, {**omitted_expected, "x_estimate": None, "x_cost": None})
 
 
 @pytest.mark.parametrize("raw", [{}, "", 0])
@@ -944,7 +974,11 @@ async def test_bound_create_single_and_batch_normalize_without_changing_inputs(a
     assert type(actual["x_cost"]) is float
     assert actual["x_flag"] is False
     transport.calls.clear()
-    rows = [{"name": "Defaults"}, {"project_id": 42, FIELD: {}}, {FIELD: {"priority": None}}]
+    rows = [
+        {"name": "Defaults"},
+        {"project_id": 42, FIELD: {}},
+        {FIELD: {"priority": None, "estimate": None, "x_cost": None}},
+    ]
     before = deepcopy(rows)
     assert await bound.create(rows, refresh=False) == [10, 11, 12]
     assert rows == before
@@ -956,7 +990,7 @@ async def test_bound_create_single_and_batch_normalize_without_changing_inputs(a
                 [
                     {"name": "Defaults", "project_id": 42},
                     {"project_id": 42, FIELD: {}},
-                    {"project_id": 42, FIELD: {"x_priority": False}},
+                    {"project_id": 42, FIELD: {"x_priority": False, "x_estimate": False, "x_cost": False}},
                 ]
             ],
             {"context": {}},

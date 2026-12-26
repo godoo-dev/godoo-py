@@ -204,7 +204,7 @@ class PropertyBinding:
         for payload in payloads:
             if scope.field in payload:
                 changes = patch_values(self._alias_changes(payload[scope.field]), definitions)
-                payload[scope.field] = encode_values(changes, definitions)
+                payload[scope.field] = encode_values(changes, definitions, operation="create")
         result = await scope.call(scope.model, "create", [payloads if batch else payloads[0]], {})
         return cast("int | list[int]", result)
 
@@ -251,8 +251,9 @@ class PropertyBinding:
         for row in rows:
             parent_id_for(scope, row)
             current = decode_values(row.get(scope.field), definitions)
-            current.update(normalized[row["id"]])
-            payload = encode_values(current, definitions)
-            if normalized[row["id"]]:
+            patch = normalized[row["id"]]
+            if patch:
+                payload = encode_values(current, definitions, operation="create")
+                payload.update(encode_values(patch, definitions, operation="write"))
                 payloads[row["id"]] = payload
         return await dispatch(scope, payloads, concurrency)

@@ -161,7 +161,8 @@ was last written, even if its new definition has a default.
 
 A missing non-separator entry, duplicate or unexpected ID, changed type or
 comodel, unsupported kind or malformed value still raises `PropertyValueError`.
-The legacy conversion and safe-update helpers still require a `value` key.
+The legacy conversion and safe-update helpers accept an omitted `value` key,
+encoding it as `[]` for tags and many2many and `False` for other types.
 
 ## Patch values
 
@@ -236,8 +237,9 @@ Odoo properties writes replace the stored value set. Sparse updates therefore
 read current values, normalize them, merge changes and write a complete value-only
 dictionary. This preserves supported server-visible unbound properties and avoids
 forwarding definition metadata or definition-change flags. The merged dictionary
-encodes unset scalars as `False` and unset collections as `[]`, even when the
-read omitted their values. Patching another property can therefore turn an
+encodes untouched unset scalars as `False` and unset collections as `[]`, even
+when the read omitted their values; explicitly clearing an `integer` or `float`
+property sends `None` (`null`). Patching another property can therefore turn an
 unset boolean into an explicit `False`.
 
 The operation is non-atomic. It cannot preserve hidden stored keys absent from the

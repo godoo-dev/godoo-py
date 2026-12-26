@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from .types import PropertyDefinition, PropertyLookupError, PropertyOption, PropertyOptions, PropertyValueError
 
@@ -66,7 +66,13 @@ def _parse_options(entry: dict[str, Any], name: str, kind: str) -> tuple[Propert
     return tuple(options)
 
 
-def value_for(definition: PropertyDefinition, value: Any, *, reading: bool = False) -> Any:
+def value_for(
+    definition: PropertyDefinition,
+    value: Any,
+    *,
+    reading: bool = False,
+    operation: Literal["create", "write"] = "write",
+) -> Any:
     """Return normalized Python values (reading) or validated value-only wire values."""
     kind = definition.type
     if kind not in KINDS:
@@ -76,7 +82,13 @@ def value_for(definition: PropertyDefinition, value: Any, *, reading: bool = Fal
             return False
         if kind in ("many2many", "tags"):
             return []
-        return None if reading else False
+        if reading:
+            return None
+        # Odoo 19 ignores a write whose only change is 0 to false, so clear numbers with null.
+        # On create, null asks for the default instead.
+        if operation == "write" and kind in ("integer", "float"):
+            return None
+        return False
     if reading:
         value = _from_display(kind, value)
     if not _VALIDATORS[kind](definition, value):
@@ -168,8 +180,13 @@ def _decode_entry(entry: dict[str, Any], definition: PropertyDefinition) -> Any:
     return value_for(definition, entry.get("value"), reading=True)
 
 
-def encode_values(values: Mapping[str, Any], definitions: Mapping[str, PropertyDefinition]) -> dict[str, Any]:
-    return {name: value_for(definitions[name], value) for name, value in values.items()}
+def encode_values(
+    values: Mapping[str, Any],
+    definitions: Mapping[str, PropertyDefinition],
+    *,
+    operation: Literal["create", "write"] = "write",
+) -> dict[str, Any]:
+    return {name: value_for(definitions[name], value, operation=operation) for name, value in values.items()}
 
 
 def patch_values(changes: Iterable[tuple[str, Any]], definitions: Mapping[str, PropertyDefinition]) -> dict[str, Any]:
@@ -200,12 +217,15 @@ def legacy_values(raw: Any) -> dict[str, Any]:
             raise PropertyValueError(f"Duplicate property ID {name!r}.")
         if entry.get("type") == "separator":
             continue
-        if "value" not in entry:
-            raise PropertyValueError(f"Missing value for property {name!r} in read.")
-        value = entry["value"]
+        has_value = "value" in entry
+        value = entry.get("value")
         if "type" in entry:
             definition = parse_definitions([{**entry, "string": entry.get("string", name)}])[0]
-            result[name] = value_for(definition, value_for(definition, value, reading=True))
+            if not has_value or value is False:
+                # Odoo 19 omits `value` for properties that were never set; preserve explicit False too.
+                result[name] = value_for(definition, None, operation="create")
+            else:
+                result[name] = value_for(definition, value_for(definition, value, reading=True), operation="write")
         else:
             if value is not None and type(value) not in (str, int, float, bool):
                 raise PropertyValueError(f"Property {name!r} needs type metadata for non-scalar values.")

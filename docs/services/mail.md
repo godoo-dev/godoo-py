@@ -71,6 +71,7 @@ markup or escape HTML posted by a portal user.
 
 <!-- atlas: mail/message-post-return-and-defaults -->
 
-On Odoo 18, `message_post` returns the new message ID as a plain `int`.
-A `list[int]` return on Odoo 19 is unverified. godoo accepts either form, so
-`post_internal_note` and `post_open_message` return a single `int` message ID.
+On Odoo 18, `message_post` returns the new message ID as a plain `int`; on
+Odoo 19, it returns a single-element `list[int]` (`[id]`). godoo accepts either
+form, so `post_internal_note` and `post_open_message` return a single `int`
+message ID.
