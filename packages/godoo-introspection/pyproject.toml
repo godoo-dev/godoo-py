@@ -11,18 +11,35 @@ dependencies = [
     "typer>=0.26",
 ]
 authors = [{ name = "Marc Fargas", email = "marc@marcfargas.com" }]
+keywords = [
+    "odoo",
+    "odoo-18",
+    "odoo-19",
+    "erp",
+    "async",
+    "introspection",
+    "schema",
+    "codegen",
+    "code-generation",
+    "pydantic",
+    "sdk",
+]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Framework :: AsyncIO",
     "Framework :: Odoo",
     "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Code Generators",
     "Typing :: Typed",
 ]
 
 [project.urls]
-Documentation = "https://www.marcfargas.com/~odoopy/"
+Homepage = "https://github.com/godoo-dev/godoo-py"
+Documentation = "https://github.com/godoo-dev/godoo-py#readme"
 Repository = "https://github.com/godoo-dev/godoo-py"
 Issues = "https://github.com/godoo-dev/godoo-py/issues"
+Changelog = "https://github.com/godoo-dev/godoo-py/blob/main/CHANGELOG.md"
 
 [project.scripts]
 godoo-introspect = "godoo.introspection.cli:app"

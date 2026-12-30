@@ -7,11 +7,25 @@ license = "LGPL-3.0-or-later"
 requires-python = ">=3.14"
 dependencies = ["httpx>=0.27"]
 authors = [{ name = "Marc Fargas", email = "marc@marcfargas.com" }]
+keywords = [
+    "odoo",
+    "odoo-18",
+    "odoo-19",
+    "erp",
+    "async",
+    "asyncio",
+    "jsonrpc",
+    "json-rpc",
+    "rpc",
+    "api-client",
+    "sdk",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Framework :: AsyncIO",
     "Framework :: Odoo",
     "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Libraries",
     "Typing :: Typed",
 ]
@@ -20,9 +34,11 @@ classifiers = [
 typed = ["pydantic>=2.13"]
 
 [project.urls]
-Documentation = "https://www.marcfargas.com/~odoopy/"
+Homepage = "https://github.com/godoo-dev/godoo-py"
+Documentation = "https://github.com/godoo-dev/godoo-py#readme"
 Repository = "https://github.com/godoo-dev/godoo-py"
 Issues = "https://github.com/godoo-dev/godoo-py/issues"
+Changelog = "https://github.com/godoo-dev/godoo-py/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling==1.33.0"]

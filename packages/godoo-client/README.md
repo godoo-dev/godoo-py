@@ -22,6 +22,6 @@ async def main():
 
 ## Links
 
-- [Documentation](https://www.marcfargas.com/~odoopy/)
+- [Documentation](https://github.com/godoo-dev/godoo-py#readme)
 - [GitHub repository](https://github.com/godoo-dev/godoo-py)
 - License: LGPL-3.0-or-later
