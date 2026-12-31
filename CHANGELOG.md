@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.6.4 (2026-12-31)
+
+### Bug Fixes
+
+- Point the Documentation links on the PyPI pages of `godoo`, `godoo-client`,
+  `godoo-introspection`, and `godoo-testcontainers` at the repository README; the previous address
+  returned 404
+  ([`fe68062`](https://github.com/godoo-dev/godoo-py/commit/fe6806269557d0447326970e7716132a3271ae2f))
+
+- Complete the PyPI metadata of all four packages with keywords, the Python 3.14 classifier, and
+  Homepage, Issues, and Changelog links; `godoo-introspection` also gains the Code Generators
+  classifier
+  ([`fe68062`](https://github.com/godoo-dev/godoo-py/commit/fe6806269557d0447326970e7716132a3271ae2f))
+
+
 ## v0.6.3 (2026-12-26)
 
 ### Bug Fixes
